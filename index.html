@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lXAl8f7yjpzVSquA+zYrJb+W3pCOEbo8EuIrYsx8mKg=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9mln8FP/+/mOWzVeSXdnxBiPsPch4g7+VP+qbSLpzLw=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PDF סטודיו</title>
@@ -10,8 +10,8 @@
 <style>
 :root{
   --bg:#1e1e1e; --chrome:#2c2c2c; --panel:#2c2c2c; --panel2:#333; --canvas:#232323; --line:#3f3f3f; --hover:#3a3a3a;
-  --text:#ececec; --muted:#a3a3a3; --accent:#3d7bfd; --accent-weak:rgba(61,123,253,.18); --danger:#f0616b; --top:#1b1b1b;
-  --pill:#e9505d; --inp:#1f1f1f;
+  --text:#ececec; --muted:#a3a3a3; --accent:#1e8cf5; --accent-weak:rgba(30,140,245,.18); --brand:#0a5cc8; --brand2:#18c3f5; --brand-grad:linear-gradient(135deg,#0a5cc8,#14b8f2); --danger:#f0616b; --top:#1b1b1b;
+  --pill:#1e8cf5; --inp:#1f1f1f;
   --font-ui:"Segoe UI","Alef",Arial,sans-serif;
   color-scheme:dark;
 }
@@ -45,7 +45,7 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 .tb-new span{font-size:17px;line-height:1}
 .tb-new:hover{background:var(--hover)}
 .brand{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;white-space:nowrap;color:#ddd;margin-inline-end:6px}
-.logo{background:linear-gradient(135deg,#ff6a5c,#e9505d);color:#fff;border-radius:5px;padding:2px 6px;font-size:11px;letter-spacing:.5px}
+.logo{background:var(--brand-grad);color:#fff;border-radius:5px;padding:2px 6px;font-size:11px;letter-spacing:.5px}
 
 /* second bar */
 #navbar{background:var(--chrome);display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid #1a1a1a}
@@ -72,7 +72,7 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 #quick .ico{width:20px;height:20px}
 .pill{border:0;border-radius:18px;height:36px;padding:0 20px;font-weight:600;font-size:14px;background:#5a5a5a;color:#fff;margin-inline-start:6px}
 .pill:hover{filter:brightness(1.12)}
-#btnSavePill{background:linear-gradient(90deg,#ff6a5c,#e9505d)}
+#btnSavePill{background:var(--brand-grad)}
 #btnSavePill:disabled{opacity:.4;cursor:default;filter:none}
 
 /* main area */
@@ -89,7 +89,7 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 .tlist{display:flex;flex-direction:column}
 .trow{display:flex;align-items:center;gap:14px;background:transparent;border:0;border-radius:6px;padding:10px 12px;font-size:14px;text-align:start;color:var(--text);width:100%}
 .trow:hover{background:var(--hover)}
-.trow.on{background:var(--accent-weak);color:#fff;box-shadow:inset 0 0 0 1px rgba(61,123,253,.6)}
+.trow.on{background:var(--accent-weak);color:#fff;box-shadow:inset 0 0 0 1px rgba(30,140,245,.6)}
 .trow .ico{width:22px;height:22px}
 .trow .chev{margin-inline-start:auto;color:var(--muted);font-size:12px}
 .tsec{color:var(--muted);font-size:11.5px;font-weight:600;padding:12px 12px 4px}
@@ -140,7 +140,7 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 #railTop,#railBottom{display:flex;flex-direction:column;align-items:center;gap:6px}
 #rail button{width:40px;height:40px;border:0;border-radius:6px;background:transparent;color:#ddd;display:flex;align-items:center;justify-content:center;flex:none}
 #rail button:hover{background:var(--hover)}
-#rail button.on{background:var(--accent-weak);color:#fff;box-shadow:inset 0 0 0 1px rgba(61,123,253,.6)}
+#rail button.on{background:var(--accent-weak);color:#fff;box-shadow:inset 0 0 0 1px rgba(30,140,245,.6)}
 #rail .ico{width:21px;height:21px}
 .pgbox{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:4px}
 #pgInput{width:40px;height:36px;text-align:center;background:var(--inp);border:1px solid #555;border-radius:6px;color:#fff;-moz-appearance:textfield}
@@ -163,7 +163,7 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 .textLayer ::selection{background:rgba(0,80,255,.28)}
 .textLayer br::selection{background:transparent}
 #viewer.tool-edittext .textLayer span:not(.markedContent){cursor:pointer}
-#viewer.tool-edittext .textLayer span:not(.markedContent):hover{outline:1.5px solid var(--accent);background:rgba(52,81,209,.12)}
+#viewer.tool-edittext .textLayer span:not(.markedContent):hover{outline:1.5px solid var(--accent);background:rgba(30,140,245,.12)}
 #viewer.tool-edittext .textLayer{user-select:none}
 
 /* annotations */
@@ -192,8 +192,8 @@ svg.an-svg .hit{pointer-events:stroke;stroke:transparent}
 @keyframes flash{0%,60%{opacity:1}100%{opacity:0}}
 
 /* form fields */
-.ff{position:absolute;border:0;background:rgba(52,81,209,.10);padding:0 3px;outline:none;margin:0;border-bottom:1px solid rgba(52,81,209,.35)}
-.ff:focus{background:rgba(52,81,209,.18);outline:1.5px solid var(--accent)}
+.ff{position:absolute;border:0;background:rgba(30,140,245,.10);padding:0 3px;outline:none;margin:0;border-bottom:1px solid rgba(30,140,245,.35)}
+.ff:focus{background:rgba(30,140,245,.18);outline:1.5px solid var(--accent)}
 textarea.ff{resize:none;line-height:1.2;padding-top:2px}
 input.ff[type=checkbox],input.ff[type=radio]{accent-color:var(--accent);background:transparent;border:0;cursor:pointer}
 .ff-sig{display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:11px;cursor:pointer;border:1px dashed var(--accent)}
@@ -235,7 +235,7 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
 .seg button.on{background:var(--accent-weak);color:var(--accent);font-weight:700}
 .list{display:flex;flex-direction:column;gap:6px}
 .item{border:1px solid var(--line);border-radius:7px;padding:7px 9px;cursor:pointer;background:#fff}
-.item:hover{border-color:#b8c3ef;background:#f8f9ff}
+.item:hover{border-color:#a9d4f5;background:#f8f9ff}
 .item .meta{font-size:11px;color:var(--muted);margin-bottom:2px}
 .item .txt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60px;overflow:hidden}
 .item mark{background:#ffe066}
@@ -252,7 +252,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .org-bar .title{font-weight:700;font-size:15px;margin-inline-end:12px}
 .org-grid{flex:1;overflow:auto;padding:20px;display:flex;flex-wrap:wrap;gap:22px;align-content:flex-start}
 .org-card{width:170px;background:#fff;border-radius:9px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.18);border:2px solid transparent;position:relative;user-select:none}
-.org-card.sel{border-color:var(--accent);background:#f5f7ff}
+.org-card.sel{border-color:var(--accent);background:#eef7ff}
 .org-card.dragover-before{box-shadow:6px 0 0 -2px var(--accent)}
 .org-card .tc{height:190px;display:flex;align-items:center;justify-content:center}
 .org-card canvas{max-width:100%;max-height:190px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
@@ -289,11 +289,11 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 
 /* ---------- dark theme for panels, dialogs and lists ---------- */
 .drop{background:#2c2c2c;border-color:#555;color:var(--text)}
-#viewer.dragover .drop{border-color:var(--accent);background:#2a3350}
+#viewer.dragover .drop{border-color:var(--accent);background:#173a5e}
 .drop button,.btn{border:1px solid #555;background:#383838;color:var(--text);border-radius:7px;padding:7px 14px}
 .drop button:hover,.btn:hover{background:#444;filter:none}
-button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.primary:hover,.btn.primary:hover{background:#5a8ffd;filter:none}
+button.primary,.btn.primary{background:var(--brand-grad);border-color:transparent;color:#fff}
+button.primary:hover,.btn.primary:hover{background:#3aa0ff;filter:none}
 .btn.danger{color:var(--danger)}
 .field input[type=text],.field input[type=number],.field select,.field textarea,.inp{background:var(--inp);border:1px solid #4a4a4a;color:var(--text);border-radius:6px;padding:6px 8px}
 .field input:focus,.inp:focus,.field select:focus,.field textarea:focus{outline:0;border-color:var(--accent)}
@@ -304,7 +304,7 @@ input[type=range]{accent-color:var(--accent)}
 .sw.none{background:linear-gradient(135deg,#ddd 45%,#e53935 45%,#e53935 55%,#ddd 55%)}
 .seg{border-color:#4a4a4a}
 .seg button{background:#333;border-inline-start-color:#4a4a4a;color:var(--text)}
-.seg button.on{background:var(--accent-weak);color:#8fb1ff}
+.seg button.on{background:var(--accent-weak);color:#7cc4ff}
 .item{background:#333;border-color:#444}
 .item:hover{background:#3a3a3a;border-color:#5a7fd6}
 .item mark{background:#b88a00;color:#fff}
@@ -318,7 +318,7 @@ hr.sep{border-top-color:var(--line)}
 #organizer{inset:90px 0 0 0;background:var(--canvas)}
 .org-bar{background:var(--panel);border-bottom-color:#1a1a1a}
 .org-card{background:#333;box-shadow:0 2px 8px rgba(0,0,0,.5)}
-.org-card.sel{background:#2a3350;border-color:var(--accent)}
+.org-card.sel{background:#173a5e;border-color:var(--accent)}
 .org-card .acts button{background:#444;color:var(--text)}
 .org-card .acts button:hover{background:#555}
 
@@ -343,6 +343,18 @@ hr.sep{border-top-color:var(--line)}
 .maker img{height:46px;width:auto;display:block}
 .about-logo{display:block;height:58px;width:auto;margin:0 auto 14px}
 
+/* document tabs */
+#docTabs{display:flex;align-items:stretch;height:40px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
+#docTabs::-webkit-scrollbar{display:none}
+.docTab{display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;max-width:220px;min-width:90px;cursor:pointer;color:#aab;border-inline-end:1px solid #333;background:transparent;position:relative}
+.docTab:hover{background:#262626;color:#ddd}
+.docTab.on{background:#2c2c2c;color:#fff}
+.docTab.on::after{content:"";position:absolute;inset-inline:0;bottom:0;height:2px;background:var(--brand-grad)}
+.docTab .dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;flex:1;min-width:0}
+.docTab .dot{color:var(--brand2);font-weight:400;margin-inline-end:4px;font-size:10px}
+.docTab .dx{background:transparent;border:0;color:#999;font-size:16px;line-height:1;border-radius:4px;width:20px;height:20px;flex:none}
+.docTab .dx:hover{background:var(--hover);color:#fff}
+
 </style>
 </head>
 <body>
@@ -351,7 +363,7 @@ hr.sep{border-top-color:var(--line)}
 <header id="topbar">
   <button class="tb-ico" id="btnMenu" title="תפריט"><span class="menu-lines"></span><span class="lbl">תפריט</span></button>
   <button class="tb-ico" id="btnHome" title="כל הכלים"></button>
-  <div id="docTab" hidden><span id="docname"></span><button id="btnCloseDoc" title="סגירת המסמך">×</button></div>
+  <div id="docTabs" hidden></div>
   <button class="tb-new" id="btnNew"><span>+</span> חדש</button>
   <div class="spacer"></div>
   <div class="brand"><span class="logo">PDF</span> סטודיו<span class="by" title="דולב פתרונות מחשוב"><img id="brandMark" src="data:image/png;base64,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" alt="דולב פתרונות מחשוב"></span></div>
@@ -887,14 +899,63 @@ const selAnnot = () => S.sel ? findAnnot(S.sel) : null;
 let pageObserver = null;
 const viewerEl = () => $('#viewer');
 
-async function openBytes(bytes, name, handle = null){
-  if (S.dirty && S.bytes && !confirm('יש שינויים שלא נשמרו. לפתוח מסמך אחר בכל זאת?')) return;
-  S.fileName = name || 'document.pdf'; S.fileHandle = handle;
-  S.bytes = bytes; S.annots = []; S.formValues = {}; S.undo = []; S.redo = []; S.sel = null; S.dirty = false;
-  S.curPage = 0; S.coverChoice = null; S.fontMap = new Map();
-  await reloadPdf(false);
+/* ---------- several open documents (one tab each) ----------
+   S always holds the document on screen. The others wait in DOCS with their own
+   pages, edits, undo history, zoom and scroll position. */
+const DOC_KEYS = ['fileName', 'fileHandle', 'bytes', 'pdf', 'vps', 'annots', 'formWidgets', 'formValues', 'zoom', 'sel',
+  'undo', 'redo', 'dirty', 'curPage', 'textCache', 'coverChoice', 'fontMap', 'password'];
+const DOCS = []; let curDoc = -1;
+const freshDoc = () => ({ fileName: null, fileHandle: null, bytes: null, pdf: null, vps: [], annots: [], formWidgets: [], formValues: {},
+  zoom: 1, sel: null, undo: [], redo: [], dirty: false, curPage: 0, textCache: [], coverChoice: null, fontMap: new Map(), password: undefined, scroll: 0 });
+const anyDirty = () => DOCS.some((d, i) => i === curDoc ? S.dirty : d.dirty);
+function stashDoc(){
+  if (curDoc < 0 || !DOCS[curDoc]) return;
+  const d = DOCS[curDoc];
+  for (const k of DOC_KEYS) d[k] = S[k];
+  d.scroll = viewerEl().scrollTop;
+}
+async function showDoc(i){
+  if (i === curDoc || !DOCS[i]) return;
+  commitEditing(); closeNotePopup?.();
+  stashDoc();
+  curDoc = i; const d = DOCS[i];
+  for (const k of DOC_KEYS) S[k] = d[k];
+  pageObserver?.disconnect(); thumbObserver?.disconnect();
   $('#welcome').hidden = true;
-  $('#docname').textContent = S.fileName;
+  $('#pgCount').textContent = S.pdf.numPages; $('#pgInput').max = S.pdf.numPages;
+  document.title = S.fileName + ' · PDF סטודיו';
+  setZoom(S.zoom);
+  viewerEl().scrollTop = d.scroll || 0;
+  updateQuick(); refreshSide(true); renderProps();
+}
+function renderDocTabs(){
+  const box = $('#docTabs'); if (!box) return;
+  box.innerHTML = '';
+  DOCS.forEach((d, i) => {
+    const cur = i === curDoc, name = (cur ? S.fileName : d.fileName) || '', dirty = cur ? S.dirty : d.dirty;
+    box.append(h('div', { class: 'docTab' + (cur ? ' on' : ''), title: name + (dirty ? ' (יש שינויים שלא נשמרו)' : ''),
+      onclick: () => { if (!cur) showDoc(i); }, onauxclick: e => { if (e.button === 1) closeDoc(i); } },
+      h('span', { class: 'dn' }, dirty ? h('b', { class: 'dot' }, '●') : '', name),
+      h('button', { class: 'dx', title: 'סגירת המסמך', onclick: e => { e.stopPropagation(); closeDoc(i); } }, '×')));
+  });
+  box.hidden = !DOCS.length;
+}
+
+/** opens a document in a new tab (the documents already open stay open) */
+async function openBytes(bytes, name, handle = null){
+  if (S.pdf) commitEditing(), closeNotePopup?.();
+  stashDoc();
+  const prev = curDoc, d = freshDoc();
+  DOCS.push(d); curDoc = DOCS.length - 1;
+  for (const k of DOC_KEYS) S[k] = d[k];
+  S.fileName = name || 'document.pdf'; S.fileHandle = handle; S.bytes = bytes;
+  try { await reloadPdf(false); }
+  catch (e){   // wrong password, damaged file…: go back to what was on screen
+    DOCS.splice(curDoc, 1); curDoc = -1;
+    if (prev >= 0 && DOCS.length) await showDoc(Math.min(prev, DOCS.length - 1)); else resetEmpty();
+    throw e;
+  }
+  $('#welcome').hidden = true;
   document.title = S.fileName + ' · PDF סטודיו';
   setZoom('fitw');
   updateQuick(); renderProps();
@@ -1824,13 +1885,12 @@ const canFS = 'showOpenFilePicker' in window;
 async function openFile(){
   if (canFS){
     try {
-      const [hd] = await showOpenFilePicker({ types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
-      const f = await hd.getFile();
-      return busy('פותח…', async () => openBytes(await readFile(f), f.name, hd));
+      const hds = await showOpenFilePicker({ multiple: true, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+      return busy('פותח…', async () => { for (const hd of hds){ const f = await hd.getFile(); await openBytes(await readFile(f), f.name, hd); } });
     } catch (e){ if (e.name === 'AbortError') return; }
   }
-  const [f] = await pickFiles('application/pdf,.pdf');
-  if (f) busy('פותח…', async () => openBytes(await readFile(f), f.name));
+  const fs = await pickFiles('application/pdf,.pdf', true);
+  if (fs?.length) busy('פותח…', async () => { for (const f of fs) await openBytes(await readFile(f), f.name); });
 }
 
 async function finalBytes(){
@@ -1870,7 +1930,7 @@ async function saveDoc(saveAs = false){
     } else download(bytes, S.fileName);
     // edits stay editable after saving: the file is always rebuilt from the base document + edits
     S.dirty = false;
-    $('#docname').textContent = S.fileName; document.title = S.fileName + ' · PDF סטודיו';
+    document.title = S.fileName + ' · PDF סטודיו';
     updateQuick(); renderProps();
     toast('המסמך נשמר: ' + S.fileName);
   });
@@ -2360,34 +2420,34 @@ const C = {
 };
 // [kind, id, label, icon?, fn?]   kind: tool | cmd
 const CATS = [
-  { id: 'edit', name: 'עריכת PDF', color: '#ff6b7a', icon: 'edittext', items: [
+  { id: 'edit', name: 'עריכת PDF', color: '#2f9bff', icon: 'edittext', items: [
     ['tool', 'edittext', 'עריכת טקסט קיים'], ['tool', 'text', 'הוספת טקסט', 'newtext'], ['cmd', 'image', 'הוספת תמונה', 'image', C.image],
     ['tool', 'whiteout', 'כיסוי בלבן'], ['cmd', 'font', 'גופנים', 'font', () => fontsDialog()],
     ['cmd', 'watermark', 'סימן מים', 'watermark', C.watermark], ['cmd', 'pagenum', 'כותרת, תחתית ומספור', 'pagenum', C.headfoot],
     ['cmd', 'info', 'מאפייני מסמך', 'info', C.docProps]] },
-  { id: 'comment', name: 'הערות וסימון', color: '#ffc043', icon: 'comments', items: [
+  { id: 'comment', name: 'הערות וסימון', color: '#18c3f5', icon: 'comments', items: [
     ['tool', 'note', 'הערה דביקה'], ['tool', 'highlight', 'הדגשת טקסט'], ['tool', 'underline', 'קו תחתון'], ['tool', 'strike', 'קו חוצה'],
     ['tool', 'areahl', 'הדגשת אזור', 'rect'], ['tool', 'text', 'תיבת טקסט', 'newtext'], ['tool', 'stamp', 'חותמת'],
     ['tool', 'ink', 'ציור חופשי'], ['tool', 'rect', 'מלבן'], ['tool', 'ellipse', 'אליפסה'], ['tool', 'line', 'קו'], ['tool', 'arrow', 'חץ']] },
-  { id: 'pages', name: 'ארגון עמודים', color: '#3fd18f', icon: 'pages', items: [
+  { id: 'pages', name: 'ארגון עמודים', color: '#4f8dff', icon: 'pages', items: [
     ['cmd', 'pages', 'ארגון עמודים', 'pages', C.organize], ['cmd', 'rotate', 'סיבוב העמוד', 'rotate', C.rotate],
     ['cmd', 'blank', 'הוספת עמוד ריק', 'insert', C.blank], ['cmd', 'trash', 'מחיקת העמוד', 'trash', C.delPage],
     ['cmd', 'extract', 'חילוץ עמודים', 'extract', C.extract], ['cmd', 'split', 'פיצול המסמך', 'split', C.split]] },
-  { id: 'combine', name: 'צירוף קבצים', color: '#9a8cff', icon: 'merge', items: [
+  { id: 'combine', name: 'צירוף קבצים', color: '#5fd2ff', icon: 'merge', items: [
     ['cmd', 'merge', 'צירוף קובצי PDF', 'merge', C.merge], ['cmd', 'imgpdf', 'הוספת תמונות כעמודים', 'imgpdf', C.imgPages]] },
-  { id: 'create', name: 'יצירת PDF', color: '#ff8a65', icon: 'newdoc', items: [
+  { id: 'create', name: 'יצירת PDF', color: '#1e8cf5', icon: 'newdoc', items: [
     ['cmd', 'open', 'פתיחת קובץ', 'open', () => openFile()], ['cmd', 'newdoc', 'מסמך ריק חדש', 'newdoc', () => newBlankDoc()],
     ['cmd', 'imgpdf', 'PDF מתמונות', 'imgpdf', () => newFromImages()]] },
-  { id: 'convert', name: 'ייצוא והמרה', color: '#33c6dc', icon: 'export', items: [
+  { id: 'convert', name: 'ייצוא והמרה', color: '#2ec9e8', icon: 'export', items: [
     ['cmd', 'export', 'ייצוא עמוד כתמונה', 'export', C.exportImg], ['cmd', 'extract', 'שמירת עמודים כקובץ נפרד', 'extract', C.extract],
     ['cmd', 'split', 'פיצול לקבצים', 'split', C.split], ['cmd', 'saveas', 'שמירה בשם', 'saveas', C.saveAs], ['cmd', 'print', 'הדפסה', 'print', C.print]] },
-  { id: 'ocr', name: 'סריקה וזיהוי טקסט (OCR)', color: '#3fd18f', icon: 'ocr', items: [
+  { id: 'ocr', name: 'סריקה וזיהוי טקסט (OCR)', color: '#6aa8ff', icon: 'ocr', items: [
     ['cmd', 'ocr', 'זיהוי טקסט בעברית ובאנגלית', 'ocr', C.ocr], ['cmd', 'search', 'חיפוש במסמך', 'search', C.search]] },
-  { id: 'forms', name: 'מילוי טפסים', color: '#c08bff', icon: 'form', items: [
+  { id: 'forms', name: 'מילוי טפסים', color: '#38b0ff', icon: 'form', items: [
     ['cmd', 'form', 'מילוי שדות הטופס', 'form', C.fillForm], ['tool', 'text', 'טקסט חופשי', 'newtext'], ['cmd', 'clear', 'ניקוי הטופס', 'clear', C.clearForm]] },
-  { id: 'sign', name: 'חתימה', color: '#f07bf5', icon: 'signature', items: [
+  { id: 'sign', name: 'חתימה', color: '#7cc4ff', icon: 'signature', items: [
     ['cmd', 'signature', 'הוספת חתימה', 'signature', C.sign], ['tool', 'text', 'טקסט חופשי', 'newtext'], ['tool', 'stamp', 'חותמת'], ['tool', 'note', 'הערה']] },
-  { id: 'protect', name: 'השחרה והסתרה', color: '#ff7aa8', icon: 'redact', items: [
+  { id: 'protect', name: 'השחרה והסתרה', color: '#3f7ae0', icon: 'redact', items: [
     ['tool', 'redact', 'סימון אזורים להשחרה'], ['cmd', 'applyredact', 'החלת ההשחרות', 'applyredact', C.applyRedact], ['tool', 'whiteout', 'כיסוי בלבן'],
     ['cmd', 'applyredact', 'הסרה לצמיתות של אזורים מכוסים', 'whiteout', needDoc(() => applyRedactions(false, { covers: true }))],
     ['cmd', 'clear', 'הסרת מידע מוסתר', 'info', needDoc(() => sanitizeDialog())]] },
@@ -2568,9 +2628,7 @@ function renderQuick(){
 function updateQuick(){
   const set = (id, en) => { const el = $('#' + id); if (el) el.disabled = !en; };
   set('qUndo', S.undo.length); set('qRedo', S.redo.length); set('qSaveAs', !!S.pdf); set('qPrint', !!S.pdf); set('btnSavePill', !!S.pdf);
-  $('#docTab').hidden = !S.pdf;
-  $('#docname').textContent = S.pdf ? (S.dirty ? '● ' : '') + S.fileName : '';
-  $('#docname').title = S.fileName || '';
+  renderDocTabs();
   $('#pageacts').hidden = !S.pdf;
 }
 function renderPageActs(){
@@ -2580,12 +2638,26 @@ function renderPageActs(){
     h('button', { title: 'ארגון עמודים', onclick: C.organize }, icon('pages')));
 }
 
-async function closeDoc(){
-  if (!S.pdf) return;
-  if (S.dirty && !confirm('יש שינויים שלא נשמרו. לסגור את המסמך בכל זאת?')) return;
+/** closes one tab (the one on screen by default); asks first when it has unsaved changes */
+async function closeDoc(i = curDoc){
+  if (!S.pdf || i < 0 || !DOCS[i]) return;
+  if (i !== curDoc) await showDoc(i);
+  if (S.dirty){
+    const c = await modal('לשמור את השינויים?', h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } },
+      `יש שינויים שלא נשמרו במסמך "${S.fileName}". לשמור אותם לפני הסגירה?`),
+      [['שמירה', 'save', 'primary'], ['סגירה בלי שמירה', 'discard'], ['ביטול', null]]);
+    if (!c) return;
+    if (c === 'save'){ await saveDoc(); if (S.dirty) return; }   // save cancelled or failed: keep it open
+  }
   commitEditing(); closeNotePopup?.();
   pageObserver?.disconnect();
   try { await S.pdf.destroy(); } catch {}
+  DOCS.splice(curDoc, 1);
+  const next = Math.min(curDoc, DOCS.length - 1); curDoc = -1;
+  if (next >= 0) return showDoc(next);
+  resetEmpty();
+}
+function resetEmpty(){
   Object.assign(S, { pdf: null, bytes: null, fileName: null, fileHandle: null, annots: [], formValues: {}, undo: [], redo: [], sel: null, dirty: false, vps: [], curPage: 0 });
   if (S.pageEls) S.pageEls = [];
   $('#pages').innerHTML = ''; $('#welcome').hidden = false; document.title = 'PDF סטודיו';
@@ -2883,7 +2955,7 @@ function initUI(){
   $('#btnMenu').onclick = e => appMenu(e.currentTarget);
   $('#btnNew').onclick = e => newMenu(e.currentTarget);
   $('#btnHome').append(icon('home')); $('#btnHome').onclick = () => openTools('home');
-  $('#btnCloseDoc').onclick = () => closeDoc();
+
   $('#btnSavePill').onclick = C.save;
   $('#btnInstall').onclick = installApp; if (APP.installEvent) $('#btnInstall').hidden = false;
   $('#spClose').onclick = () => showSide(sideTab, false);
@@ -2917,7 +2989,7 @@ function initUI(){
         await byteOp('מצרף…', async doc => {
           for (const f of pdfs){ const src = await PDFLib.PDFDocument.load(await readFile(f), { ignoreEncryption: true }); (await doc.copyPages(src, src.getPageIndices())).forEach(p => doc.addPage(p)); }
         });
-      } else busy('פותח…', async () => openBytes(await readFile(pdfs[0]), pdfs[0].name));
+      } else busy('פותח…', async () => { for (const f of pdfs) await openBytes(await readFile(f), f.name); });
     } else if (imgs.length && S.pdf){
       const i = pageAtPoint(e.clientX, e.clientY);
       const src = await normalizeImage(await readDataUrl(imgs[0]));
@@ -2930,7 +3002,7 @@ function initUI(){
       busy('יוצר PDF…', async () => { const doc = await PDFLib.PDFDocument.create(); for (let k = 0; k < imgs.length; k++) await addImagePage(doc, imgs[k], k); await openBytes(await doc.save(), baseName(imgs[0].name.replace(/\.[^.]+$/, '')) + '.pdf'); });
     }
   });
-  addEventListener('beforeunload', e => { if (S.dirty){ e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('beforeunload', e => { if (anyDirty()){ e.preventDefault(); e.returnValue = ''; } });
 
 }
 
@@ -3126,16 +3198,17 @@ if ('launchQueue' in window){
     if (!params.files?.length) return;
     const waitReady = async () => { for (let k = 0; k < 200 && !window.__appReady; k++) await new Promise(r => setTimeout(r, 50)); };
     await waitReady();
-    const handle = params.files[0];
-    try {
-      const file = await handle.getFile();
-      await busy('פותח…', async () => openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle));
-    } catch (e){ toast('לא ניתן לפתוח את הקובץ: ' + e.message, 'err'); }
+    for (const handle of params.files){   // each file in its own tab
+      try {
+        const file = await handle.getFile();
+        await busy('פותח…', async () => openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle));
+      } catch (e){ toast('לא ניתן לפתוח את הקובץ: ' + e.message, 'err'); }
+    }
   });
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.1.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
