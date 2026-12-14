@@ -1,5 +1,5 @@
 /* PDF Studio service worker: keeps the app available offline and updates it in the background. */
-const VERSION = '1.0.0-20261214154218';
+const VERSION = '1.0.1-20261214164539';
 const CACHE = 'pdf-studio-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
 

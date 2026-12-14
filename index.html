@@ -2,6 +2,8 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-osKUtyzyNypnxLIt2i7JiKtRKHRSU2zNk4Glnz278NY=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PDF סטודיו</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-48.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#1b1b1b">
@@ -508,7 +510,7 @@ function status(msg){ $('#statusMsg').textContent = msg || ''; }
 async function busy(msg, fn){
   status(msg); document.body.style.cursor = 'progress';
   try { return await fn(); }
-  catch (e){ console.error(e); toast('שגיאה: ' + (e.message || e), 'err', 6000); }
+  catch (e){ if (e?.name === 'AbortError') return; console.error(e); toast('שגיאה: ' + (e.message || e), 'err', 6000); }
   finally { status(''); document.body.style.cursor = ''; }
 }
 function hexRgb(hex){ const n = parseInt((hex || '#000000').slice(1), 16); return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); }
@@ -531,7 +533,12 @@ const baseName = n => (n || 'document.pdf').replace(/\.pdf$/i, '');
    A face can be split into parts (e.g. Hebrew + Latin files from Google Fonts); `range` is the
    CSS unicode-range of the part. Built-in fonts are embedded in the app; downloaded and user-added
    fonts are kept in IndexedDB so they stay installed in the app. */
-const FONTS = {};
+const FONTS = Object.create(null);
+/** font names come from PDF and font files: keep them to safe characters (they also end up in CSS) */
+function safeFontName(s){
+  const n = String(s || '').replace(/[\u0000-\u001f'"\\;{}<>()]/g, '').trim().slice(0, 64);
+  return !n || ['__proto__', 'constructor', 'prototype'].includes(n) ? 'Font' : n;
+}
 const BUILTIN = { 'Alef': ['אלף (ללא תגים)', 'alef-r', 'alef-b'], 'David Libre': ['דוד (תגים)', 'david-r', 'david-b'] };
 const WEIGHT_NAMES = { 100: 'דק מאוד', 200: 'דק', 300: 'קל', 400: 'רגיל', 500: 'בינוני', 600: 'חצי מודגש', 700: 'מודגש', 800: 'מודגש מאוד', 900: 'שחור' };
 const normFont = s => String(s || '').toLowerCase().replace(/[^a-z0-9֐-׿]/g, '');
@@ -544,6 +551,7 @@ async function registerFace(name, weight, parts){
   }
 }
 async function addFace(name, weight, parts, meta = {}){
+  name = safeFontName(name);
   if (!FONTS[name]) FONTS[name] = { label: meta.label || name, source: meta.source || 'custom', faces: {} };
   FONTS[name].faces[weight] = parts;
   await registerFace(name, weight, parts);
@@ -592,7 +600,7 @@ async function addCustomFont(){
   let fk;
   try { fk = fontkit.create(bytes); if (fk.fonts) throw new Error('קובצי TTC (אוסף גופנים) אינם נתמכים, יש לבחור TTF או OTF'); }
   catch (e){ toast('לא ניתן לטעון את הגופן: ' + e.message, 'err'); return null; }
-  const family = fk.familyName || file.name.replace(/\.[^.]+$/, '');
+  const family = safeFontName(fk.familyName || file.name.replace(/\.[^.]+$/, ''));
   const weight = Math.round((fk['OS/2']?.usWeightClass || (/bold/i.test(fk.subfamilyName || '') ? 700 : 400)) / 100) * 100;
   try { await addFace(family, weight, [{ bytes }], { source: 'custom' }); }
   catch (e){ toast('לא ניתן לטעון את הגופן: ' + e.message, 'err'); return null; }
@@ -667,7 +675,7 @@ async function findLocalFont(info){
   for (const fd of cands){
     const bytes = new Uint8Array(await (await fd.blob()).arrayBuffer());
     if (String.fromCharCode(...bytes.slice(0, 4)) === 'ttcf') continue;   // font collections can't be embedded
-    return { family: fd.family, weight: weightFromStyle(fd.style), bytes };
+    return { family: safeFontName(fd.family), weight: weightFromStyle(fd.style), bytes };
   }
   return null;
 }
@@ -676,7 +684,7 @@ async function fontsourceMeta(family){
   for (const id of ids){
     if (!id) continue;
     let r;
-    try { r = await fetch('https://api.fontsource.org/v1/fonts/' + id); } catch { return { offline: true }; }
+    try { r = await fetch('https://api.fontsource.org/v1/fonts/' + encodeURIComponent(id), { credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch { return { offline: true }; }
     if (r.ok) return r.json();
   }
   return null;
@@ -687,18 +695,25 @@ async function downloadFontsource(meta, weight){
   let subsets = ['hebrew', 'latin', 'latin-ext'].filter(s => v[s]);
   if (!subsets.length) subsets = [meta.defSubset];
   const parts = await Promise.all(subsets.map(async s => {
-    const r = await fetch(v[s].url.ttf); if (!r.ok) throw new Error('ההורדה נכשלה (' + r.status + ')');
-    return { bytes: new Uint8Array(await r.arrayBuffer()), range: meta.unicodeRange?.[s] };
+    const url = String(v[s]?.url?.ttf || '');
+    if (!/^https:\/\/cdn\.jsdelivr\.net\/fontsource\//.test(url)) throw new Error('כתובת הורדה לא צפויה');   // only the official font CDN
+    const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error('ההורדה נכשלה (' + r.status + ')');
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > 20e6) throw new Error('קובץ הגופן גדול מדי');
+    fontkit.create(bytes);   // throws if this is not a valid font
+    const range = String(meta.unicodeRange?.[s] || '');
+    return { bytes, range: /^[uU+0-9a-fA-F,\s?-]*$/.test(range) && range ? range : undefined };
   }));
-  return { family: meta.family, weight: w, parts };
+  return { family: safeFontName(meta.family), weight: w, parts };
 }
 
 /** Make sure the font of `info` is available. Asks before downloading. Returns { font, weight }. */
 async function ensureFont(info){
-  S.fontMap = S.fontMap || {};
-  if (S.fontMap[info.raw]) return S.fontMap[info.raw];
+  if (!(S.fontMap instanceof Map)) S.fontMap = new Map();
+  if (S.fontMap.has(info.raw)) return S.fontMap.get(info.raw);
   const fallback = { font: info.serif ? 'David Libre' : 'Alef', weight: info.weight >= 600 ? 700 : 400 };
-  const done = r => (S.fontMap[info.raw] = r);
+  const done = r => (S.fontMap.set(info.raw, r), r);
   const wname = WEIGHT_NAMES[info.weight] ? ` (${WEIGHT_NAMES[info.weight]})` : '';
 
   const loaded = findLoadedFont(info); if (loaded) return done(loaded);
@@ -757,7 +772,7 @@ function fontsDialog(){
         h('div', { class: 'meta' }, `${src[f.source] || ''} · ${weights}`),
         h('div', { style: { fontFamily: `'${name}'`, fontSize: '18px' } }, (f.label || name) + ' · אבגד הוזח 123 Abc'),
         f.source === 'download' || f.source === 'custom' ? h('div', { class: 'props-actions' },
-          f.source === 'download' ? h('button', { class: 'btn', onclick: () => window.open('https://fonts.google.com/specimen/' + encodeURIComponent(name).replace(/%20/g, '+'), '_blank') }, 'להתקנה ב-Windows (Google Fonts)') : null,
+          f.source === 'download' ? h('button', { class: 'btn', onclick: () => window.open('https://fonts.google.com/specimen/' + encodeURIComponent(name).replace(/%20/g, '+'), '_blank', 'noopener') }, 'להתקנה ב-Windows (Google Fonts)') : null,
           h('button', { class: 'btn danger', onclick: async () => { await fontDB.del(name).catch(() => {}); delete FONTS[name]; render(); renderProps(); toast(`הגופן "${name}" הוסר מהאפליקציה`); } }, 'הסרה')) : null));
     }
   };
@@ -865,7 +880,7 @@ async function openBytes(bytes, name, handle = null){
   if (S.dirty && S.bytes && !confirm('יש שינויים שלא נשמרו. לפתוח מסמך אחר בכל זאת?')) return;
   S.fileName = name || 'document.pdf'; S.fileHandle = handle;
   S.bytes = bytes; S.annots = []; S.formValues = {}; S.undo = []; S.redo = []; S.sel = null; S.dirty = false;
-  S.curPage = 0;
+  S.curPage = 0; S.coverChoice = null; S.fontMap = new Map();
   await reloadPdf(false);
   $('#welcome').hidden = true;
   $('#docname').textContent = S.fileName;
@@ -1205,7 +1220,7 @@ function setTool(t){
     highlight: 'סמן טקסט בעכבר כדי להדגיש אותו', underline: 'סמן טקסט כדי להוסיף קו תחתון', strike: 'סמן טקסט כדי למתוח עליו קו',
     text: 'לחץ במקום כלשהו בעמוד כדי להקליד טקסט', edittext: 'לחץ על שורת טקסט קיימת כדי לערוך אותה',
     note: 'לחץ כדי להוסיף הערה דביקה', stamp: 'לחץ כדי להטביע חותמת', ink: 'צייר בחופשיות על העמוד',
-    whiteout: 'גרור מלבן כדי לכסות תוכן בלבן', redact: 'סמן אזורים להשחרה ואז לחץ "החל השחרות"', hand: 'גרור כדי לגלול',
+    whiteout: 'גרור מלבן כדי לכסות תוכן בלבן. התוכן נשאר בקובץ עד שמסירים אותו לצמיתות (תוצע לך האפשרות בשמירה)', redact: 'סמן אזורים להשחרה ואז לחץ "החל השחרות"', hand: 'גרור כדי לגלול',
   };
   status(hints[t] || '');
 }
@@ -1760,6 +1775,7 @@ async function buildPdf({ only = null, forms = true, includeRedact = true } = {}
     await drawAnnot(doc, page, S.vps[a.page], a, getFont, imgCache);
   }
   if (forms) await applyForms(doc, getFont);
+  pruneUnreachable(doc);
   return doc.save({ updateFieldAppearances: false });
 }
 
@@ -1811,6 +1827,17 @@ async function finalBytes(){
   if (S.annots.some(a => a.type === 'redact')){
     if (confirm('יש אזורים שסומנו להשחרה ועדיין לא הוחלו. להחיל את ההשחרה לפני השמירה?\n(ביטול = שמירה בלי האזורים המסומנים)')) await applyRedactions(true);
   }
+  // covering with white (also used when editing existing text) only hides the original: it is still in the file
+  if (S.annots.some(a => a.type === 'whiteout') && S.coverChoice !== 'keep'){
+    const n = S.annots.filter(a => a.type === 'whiteout').length;
+    const choice = await modal('התוכן המקורי עדיין בקובץ', h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
+      `במסמך יש ${n} אזורים שכוסו בלבן, כולל טקסט שערכת. הכיסוי מסתיר את התוכן המקורי, אבל הוא עדיין קיים בקובץ, ומי שיקבל את הקובץ יוכל להעתיק או לחלץ אותו.`,
+      h('div', { class: 'hint', style: { marginTop: '8px' } }, 'הסרה לצמיתות הופכת את העמודים האלה לתמונה (עם הטקסט החדש שהוספת כטקסט רגיל). הטקסט המקורי בשאר העמוד לא יהיה ניתן לחיפוש, אפשר להריץ עליו זיהוי טקסט (OCR).')),
+      [['הסרה לצמיתות ושמירה', 'burn', 'primary'], ['שמירה כמו שזה', 'keep'], ['ביטול', null]]);
+    if (!choice) throw Object.assign(new Error('cancelled'), { name: 'AbortError' });
+    if (choice === 'burn') await applyRedactions(true, { covers: true });
+    else S.coverChoice = 'keep';
+  }
   return buildPdf({ includeRedact: false });
 }
 
@@ -1841,7 +1868,10 @@ async function saveDoc(saveAs = false){
 async function printDoc(){
   if (!S.pdf) return;
   await busy('מכין להדפסה…', async () => {
-    const bytes = await buildPdf({ includeRedact: true });
+    let bytes = await buildPdf({ includeRedact: true });
+    // the copy handed to the browser's PDF viewer for printing carries no scripts or automatic actions
+    const pdoc = await loadLibDoc(bytes); sanitizeDoc(pdoc, { metadata: false, attachments: false, scripts: true }); pruneUnreachable(pdoc);
+    bytes = await pdoc.save({ updateFieldAppearances: false });
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const fr = h('iframe', { style: { position: 'fixed', width: '1px', height: '1px', opacity: 0, border: 0, right: 0, bottom: 0 }, src: url });
     document.body.append(fr);
@@ -1870,6 +1900,7 @@ async function byteOp(label, fn, { flattenPages = null } = {}){
       }
       const doc = await loadLibDoc(bytes);
       const remap = await fn(doc);
+      pruneUnreachable(doc);   // removed pages and replaced content must not stay hidden in the file
       const out = await doc.save({ updateFieldAppearances: false });
       S.undo.push(prev); S.redo = []; S.dirty = true;
       S.bytes = out;
@@ -2033,8 +2064,11 @@ function setDocProps(p){
 
 /** True redaction: affected pages are re-rendered as images with the marked areas burned in black,
     so the text, vectors and images underneath are really gone. */
-async function applyRedactions(skipConfirm = false){
-  const reds = S.annots.filter(a => a.type === 'redact');
+/** Burns marked areas into the page image: "redact" areas black, and (covers = true) white-out areas white.
+    The page is replaced by an image, its old content, form fields and every reference to it are removed,
+    so the covered text can't be recovered from the saved file. */
+async function applyRedactions(skipConfirm = false, { covers = false } = {}){
+  const reds = S.annots.filter(a => a.type === 'redact' || (covers && a.type === 'whiteout'));
   if (!reds.length){ toast('אין אזורים מסומנים להשחרה. סמן אזורים בכלי "סימון להשחרה".'); return; }
   if (!skipConfirm && !confirm('ההשחרה מוחקת לצמיתות את התוכן שמתחת לאזורים המסומנים.\nהעמודים המושפעים יהפכו לתמונה (הטקסט בהם לא יהיה ניתן לבחירה או חיפוש).\n\nלהמשיך?')) return;
   const pages = [...new Set(reds.map(a => a.page))];
@@ -2042,18 +2076,22 @@ async function applyRedactions(skipConfirm = false){
     const scale = 150 / 72;   // 150 dpi
     for (const i of pages){
       const c = await renderToCanvas(i, scale, true);
-      const ctx = c.getContext('2d'); ctx.fillStyle = '#000';
-      for (const a of reds.filter(r => r.page === i)) ctx.fillRect(a.x * scale, a.y * scale, a.w * scale, a.h * scale);
-      const jpg = dataUrlBytes(c.toDataURL('image/jpeg', 0.9));
-      const img = await doc.embedJpg(jpg);
+      const ctx = c.getContext('2d');
+      for (const a of reds.filter(r => r.page === i)){ ctx.fillStyle = a.type === 'redact' ? '#000' : '#fff'; ctx.fillRect(a.x * scale, a.y * scale, a.w * scale, a.h * scale); }
+      const img = await doc.embedJpg(dataUrlBytes(c.toDataURL('image/jpeg', 0.9)));
       const vp = S.vps[i];
+      removePageFields(doc, i);
+      const oldRef = doc.getPage(i).ref;
       const np = doc.insertPage(i, [vp.width, vp.height]);
       np.drawImage(img, { x: 0, y: 0, width: vp.width, height: vp.height });
       doc.removePage(i + 1);
+      replaceRefs(doc, oldRef, np.ref);   // bookmarks and links now lead to the new page, not the old one
     }
-    S.annots = S.annots.filter(a => a.type !== 'redact');
+    dropDerivedText(doc);
+    const burned = new Set(reds.map(a => a.id));
+    S.annots = S.annots.filter(a => !burned.has(a.id)).map(a => (a.cover && burned.has(a.cover) ? { ...a, cover: undefined } : a));
   });
-  toast(`ההשחרה הוחלה על ${pages.length} עמודים`);
+  toast(`התוכן הוסר לצמיתות ב-${pages.length} עמודים`);
 }
 
 async function exportPageImage(i = S.curPage){
@@ -2313,7 +2351,7 @@ const C = {
 const CATS = [
   { id: 'edit', name: 'עריכת PDF', color: '#ff6b7a', icon: 'edittext', items: [
     ['tool', 'edittext', 'עריכת טקסט קיים'], ['tool', 'text', 'הוספת טקסט', 'newtext'], ['cmd', 'image', 'הוספת תמונה', 'image', C.image],
-    ['tool', 'whiteout', 'מחיקת תוכן (כיסוי בלבן)'], ['cmd', 'font', 'גופנים', 'font', () => fontsDialog()],
+    ['tool', 'whiteout', 'כיסוי בלבן'], ['cmd', 'font', 'גופנים', 'font', () => fontsDialog()],
     ['cmd', 'watermark', 'סימן מים', 'watermark', C.watermark], ['cmd', 'pagenum', 'כותרת, תחתית ומספור', 'pagenum', C.headfoot],
     ['cmd', 'info', 'מאפייני מסמך', 'info', C.docProps]] },
   { id: 'comment', name: 'הערות וסימון', color: '#ffc043', icon: 'comments', items: [
@@ -2339,7 +2377,9 @@ const CATS = [
   { id: 'sign', name: 'חתימה', color: '#f07bf5', icon: 'signature', items: [
     ['cmd', 'signature', 'הוספת חתימה', 'signature', C.sign], ['tool', 'text', 'טקסט חופשי', 'newtext'], ['tool', 'stamp', 'חותמת'], ['tool', 'note', 'הערה']] },
   { id: 'protect', name: 'השחרה והסתרה', color: '#ff7aa8', icon: 'redact', items: [
-    ['tool', 'redact', 'סימון אזורים להשחרה'], ['cmd', 'applyredact', 'החלת ההשחרות', 'applyredact', C.applyRedact], ['tool', 'whiteout', 'כיסוי בלבן']] },
+    ['tool', 'redact', 'סימון אזורים להשחרה'], ['cmd', 'applyredact', 'החלת ההשחרות', 'applyredact', C.applyRedact], ['tool', 'whiteout', 'כיסוי בלבן'],
+    ['cmd', 'applyredact', 'הסרה לצמיתות של אזורים מכוסים', 'whiteout', needDoc(() => applyRedactions(false, { covers: true }))],
+    ['cmd', 'clear', 'הסרת מידע מוסתר', 'info', needDoc(() => sanitizeDialog())]] },
 ];
 const NAV = [['home', 'כל הכלים'], ['edit', 'עריכה'], ['comment', 'הערות'], ['convert', 'המרה'], ['sign', 'חתימה']];
 const catById = id => CATS.find(c => c.id === id);
@@ -2450,6 +2490,7 @@ function appMenu(anchor){
     { icon: 'saveas', label: 'שמירה בשם…', key: 'Ctrl+Shift+S', disabled: !S.pdf, run: C.saveAs },
     { icon: 'print', label: 'הדפסה', key: 'Ctrl+P', disabled: !S.pdf, run: C.print }, '-',
     { icon: 'info', label: 'מאפייני מסמך', disabled: !S.pdf, run: C.docProps },
+    { icon: 'clear', label: 'הסרת מידע מוסתר', disabled: !S.pdf, run: () => sanitizeDialog() },
     { icon: 'font', label: 'גופנים', run: () => fontsDialog() },
     { icon: 'clear', label: 'סגירת המסמך', disabled: !S.pdf, run: () => closeDoc() }, '-',
     { icon: 'export', label: 'התקנת האפליקציה במחשב', run: () => installApp() },
@@ -2785,7 +2826,8 @@ async function openSignatureDialog(fitBox = null, pageIdx = S.curPage){
     ctx.fillStyle = color; ctx.font = `italic 56px 'David Libre'`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = baseDir(typed.value);
     ctx.fillText(typed.value, W / 2, H / 2);
   });
-  const saved = JSON.parse(localStorage.getItem('pdfstudio.sigs') || '[]');
+  let saved = []; try { saved = JSON.parse(localStorage.getItem('pdfstudio.sigs') || '[]'); } catch {}
+  saved = Array.isArray(saved) ? saved.filter(x => typeof x === 'string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(x)) : [];
   let chosen = null;
   const savedBox = h('div', { class: 'saved-sigs' });
   const renderSaved = () => { savedBox.innerHTML = ''; saved.forEach((src, k) => savedBox.append(h('div', { class: 's', title: 'שימוש בחתימה שמורה', onclick: () => { chosen = src; closeBtn.click(); } }, h('img', { src }),
@@ -3082,7 +3124,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -3105,6 +3147,127 @@ function aboutDialog(){
     h('div', { class: 'panel-title' }, 'רכיבי קוד פתוח'),
     h('div', { class: 'list' }, CREDITS.map(([n, a, l, u]) => h('div', { class: 'item', style: { cursor: 'default' } },
       h('div', {}, link(u, n), h('span', { class: 'muted' }, ` · ${a} · ${l}`)))))), [['סגירה', null, 'primary']]);
+}
+
+;
+/* ---------- keeping removed content out of saved files ----------
+   pdf-lib keeps every object it loaded, even when nothing points to it any more. A deleted or
+   redacted page therefore stayed inside the saved file (invisible, but easy to extract).
+   pruneUnreachable() drops every object that the document no longer references. */
+function forEachChild(o, fn){
+  if (o instanceof PDFLib.PDFDict){ for (const [, v] of o.entries()) fn(v); }
+  else if (o instanceof PDFLib.PDFArray){ for (let i = 0; i < o.size(); i++) fn(o.get(i)); }
+  else if (o instanceof PDFLib.PDFStream) fn(o.dict);
+}
+function pruneUnreachable(doc){
+  const ctx = doc.context, seen = new Set(), stack = [];
+  const t = ctx.trailerInfo;
+  for (const k of ['Root', 'Info', 'Encrypt']) if (t[k]) stack.push(t[k]);
+  while (stack.length){
+    let o = stack.pop();
+    if (o instanceof PDFLib.PDFRef){
+      if (seen.has(o.tag)) continue;
+      seen.add(o.tag); o = ctx.lookup(o);
+      if (!o) continue;
+    }
+    forEachChild(o, c => stack.push(c));
+  }
+  let removed = 0;
+  for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref.tag)){ ctx.delete(ref); removed++; }
+  return removed;
+}
+/** every reference to oldRef (bookmarks, links, structure tree…) now points to newRef */
+function replaceRefs(doc, oldRef, newRef){
+  const fix = o => {
+    if (o instanceof PDFLib.PDFDict){ for (const [k, v] of o.entries()) if (v instanceof PDFLib.PDFRef && v.tag === oldRef.tag) o.set(k, newRef); }
+    else if (o instanceof PDFLib.PDFArray){ for (let i = 0; i < o.size(); i++){ const v = o.get(i); if (v instanceof PDFLib.PDFRef && v.tag === oldRef.tag) o.set(i, newRef); } }
+  };
+  const walk = (o, depth = 0) => { if (depth > 64 || !o || o instanceof PDFLib.PDFRef) return; fix(o); forEachChild(o, c => walk(c, depth + 1)); };
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) walk(obj);
+}
+/** form fields whose widgets are all on page i, with their values (used before the page is replaced) */
+function removePageFields(doc, i){
+  let form; try { form = doc.getForm(); } catch { return 0; }
+  const page = doc.getPage(i), pageRef = page.ref;
+  const annots = page.node.Annots(); const onPage = new Set();
+  if (annots) for (let k = 0; k < annots.size(); k++){ const r = annots.get(k); if (r instanceof PDFLib.PDFRef) onPage.add(r.tag); }
+  let n = 0;
+  for (const f of form.getFields()){
+    const ws = f.acroField.getWidgets();
+    const refs = ws.map(w => doc.context.getObjectRef(w.dict)?.tag);
+    const here = ws.filter((w, k) => onPage.has(refs[k]) || w.P()?.tag === pageRef.tag).length;
+    if (!here) continue;
+    if (here === ws.length){ try { form.removeField(f); n++; continue; } catch {} }
+    // a field that also has widgets on other pages: keep it, but drop its value
+    try { f.acroField.dict.delete(PDFLib.PDFName.of('V')); } catch {}
+  }
+  return n;
+}
+/** drops parts that can hold copies of the text of a redacted page */
+function dropDerivedText(doc){
+  const cat = doc.catalog;
+  cat.delete(PDFLib.PDFName.of('StructTreeRoot'));   // tagged-PDF structure: may repeat the text (ActualText / Alt)
+  cat.delete(PDFLib.PDFName.of('MarkInfo'));
+}
+
+/* ---------- "remove hidden information" ---------- */
+function sanitizeDoc(doc, { metadata = true, attachments = true, scripts = true, comments = false } = {}){
+  const cat = doc.catalog, N = PDFLib.PDFName.of, done = [];
+  if (metadata){
+    const info = doc.context.lookup(doc.context.trailerInfo.Info);
+    if (info instanceof PDFLib.PDFDict) for (const k of ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer', 'CreationDate', 'ModDate']) info.delete(N(k));
+    cat.delete(N('Metadata')); cat.delete(N('PieceInfo'));
+    for (const p of doc.getPages()){ p.node.delete(N('Metadata')); p.node.delete(N('PieceInfo')); }
+    done.push('פרטי המסמך (מחבר, כותרת, תוכנה) ומטא-נתונים');
+  }
+  const names = cat.lookup(N('Names'));
+  if (attachments){
+    if (names instanceof PDFLib.PDFDict) names.delete(N('EmbeddedFiles'));
+    cat.delete(N('AF'));
+    for (const p of doc.getPages()){
+      const an = p.node.Annots(); if (!an) continue;
+      for (let k = an.size() - 1; k >= 0; k--){ const a = an.lookup(k); if (a instanceof PDFLib.PDFDict && a.get(N('Subtype'))?.toString() === '/FileAttachment') an.remove(k); }
+    }
+    done.push('קבצים מצורפים');
+  }
+  if (scripts){
+    if (names instanceof PDFLib.PDFDict) names.delete(N('JavaScript'));
+    const oa = cat.lookup(N('OpenAction'));
+    if (oa instanceof PDFLib.PDFDict) cat.delete(N('OpenAction'));
+    cat.delete(N('AA'));
+    for (const p of doc.getPages()){
+      p.node.delete(N('AA'));
+      const an = p.node.Annots(); if (!an) continue;
+      for (let k = 0; k < an.size(); k++){ const a = an.lookup(k); if (!(a instanceof PDFLib.PDFDict)) continue;
+        a.delete(N('AA')); const act = a.lookup(N('A'));
+        if (act instanceof PDFLib.PDFDict && ['/JavaScript', '/Launch', '/SubmitForm', '/ImportData'].includes(act.get(N('S'))?.toString())) a.delete(N('A')); }
+    }
+    const acro = cat.lookup(N('AcroForm')); if (acro instanceof PDFLib.PDFDict) acro.delete(N('XFA'));
+    done.push('קוד JavaScript ופעולות אוטומטיות');
+  }
+  if (comments){
+    for (const p of doc.getPages()){
+      const an = p.node.Annots(); if (!an) continue;
+      for (let k = an.size() - 1; k >= 0; k--){ const a = an.lookup(k); const st = a instanceof PDFLib.PDFDict ? a.get(N('Subtype'))?.toString() : '';
+        if (st && !['/Widget', '/Link'].includes(st)) an.remove(k); }
+    }
+    done.push('הערות קיימות בקובץ');
+  }
+  return done;
+}
+async function sanitizeDialog(){
+  const opt = (label, hint, checked = true) => { const c = h('input', { type: 'checkbox', checked }); return [c, h('label', { style: { display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '8px' } }, c, h('div', {}, label, h('div', { class: 'hint' }, hint)))]; };
+  const [m, mL] = opt('פרטי המסמך ומטא-נתונים', 'שם המחבר, כותרת, התוכנה שיצרה את הקובץ ותאריכים נסתרים.');
+  const [at, atL] = opt('קבצים מצורפים', 'קבצים שמוסתרים בתוך ה-PDF.');
+  const [sc, scL] = opt('קוד JavaScript ופעולות אוטומטיות', 'קוד שרץ בפתיחת הקובץ, שליחת טפסים אוטומטית והפעלת תוכנות.');
+  const [cm, cmL] = opt('הערות שכבר היו בקובץ', 'הערות ותגובות של אחרים (לא נוגע בהערות שהוספת עכשיו).', false);
+  const ok = await modal('הסרת מידע מוסתר', h('div', { style: { maxWidth: '460px' } },
+    h('div', { class: 'hint', style: { marginBottom: '12px' } }, 'כדאי להריץ לפני ששולחים מסמך החוצה. בנוסף לפריטים שתבחר, האפליקציה מוחקת מהקובץ תוכן ישן שכבר לא מוצג (למשל עמודים שנמחקו).'),
+    mL, atL, scL, cmL), [['הסרה', true, 'primary'], ['ביטול', false]]);
+  if (!ok) return;
+  let done = [];
+  await byteOp('מסיר מידע מוסתר…', async doc => { done = sanitizeDoc(doc, { metadata: m.checked, attachments: at.checked, scripts: sc.checked, comments: cm.checked }); });
+  toast('הוסרו: ' + (done.join(', ') || 'תוכן ישן שלא מוצג'));
 }
 
 </script>
