@@ -1,0 +1,29 @@
+/* PDF Studio service worker: keeps the app available offline and updates it in the background. */
+const VERSION = '1.0.0-20261214154218';
+const CACHE = 'pdf-studio-' + VERSION;
+const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pdf-studio-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;   // fonts from the internet etc. go straight to the network
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const key = req.mode === 'navigate' ? './index.html' : req;
+    const hit = await cache.match(key, { ignoreSearch: true });
+    if (hit) return hit;
+    try {
+      const res = await fetch(req);
+      if (res.ok && req.mode !== 'navigate') cache.put(req, res.clone());
+      return res;
+    } catch (err) {
+      return (await cache.match('./index.html')) || Response.error();
+    }
+  })());
+});
