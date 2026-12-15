@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9mln8FP/+/mOWzVeSXdnxBiPsPch4g7+VP+qbSLpzLw=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UYZ7Yk9v7srsC/ZznTBvrR1A3JLSUy9zd+n4cV1gbcs=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PDF סטודיו</title>
@@ -355,6 +355,9 @@ hr.sep{border-top-color:var(--line)}
 .docTab .dx{background:transparent;border:0;color:#999;font-size:16px;line-height:1;border-radius:4px;width:20px;height:20px;flex:none}
 .docTab .dx:hover{background:var(--hover);color:#fff}
 
+/* touch screens: drawing and dragging on the page must not scroll it instead */
+#viewer:not(.tool-select):not(.tool-hand) .page,.annotLayer>*,.selbox,.handle{touch-action:none}
+
 </style>
 </head>
 <body>
@@ -506,7 +509,9 @@ function s(tag, attrs, ...kids){
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const clone = o => structuredClone(o);
+/** deep copy of plain data; strings (e.g. images as data URLs) are shared, not copied */
+const clone = o => Array.isArray(o) ? o.map(clone)
+  : o && typeof o === 'object' && Object.getPrototypeOf(o) === Object.prototype ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, clone(v)])) : o;
 
 function download(bytes, name, mime = 'application/pdf'){
   const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes], { type: mime }));
@@ -516,7 +521,13 @@ function download(bytes, name, mime = 'application/pdf'){
 function pickFiles(accept, multiple = false){
   return new Promise(res => {
     const i = h('input', { type: 'file', accept, multiple, style: { display: 'none' } });
-    i.onchange = () => { res(Array.from(i.files || [])); i.remove(); };
+    let done = false;
+    const finish = files => { if (done) return; done = true; i.remove(); removeEventListener('focus', onFocus); res(files); };
+    i.onchange = () => finish(Array.from(i.files || []));
+    i.addEventListener('cancel', () => finish([]));   // the dialog was closed without choosing
+    // older browsers have no 'cancel' event: the window gets focus back when the dialog closes
+    const onFocus = () => setTimeout(() => { if (!i.files?.length) finish([]); }, 1000);
+    addEventListener('focus', onFocus);
     document.body.append(i); i.click();
   });
 }
@@ -549,6 +560,14 @@ function parseRanges(str, max){
   return [...out].sort((a, b) => a - b);
 }
 const baseName = n => (n || 'document.pdf').replace(/\.pdf$/i, '');
+
+/* ---------- one document operation at a time ----------
+   While a document is loading, saving or being changed, the other tabs must not be switched in:
+   S would then mix two documents. Switching, closing, undo and redo wait for the end. */
+let docBusy = 0;
+const docLocked = () => { if (!docBusy) return false; toast('רגע, הפעולה הקודמת עדיין מתבצעת…'); return true; };
+async function withDoc(fn){ docBusy++; try { return await fn(); } finally { docBusy--; } }
+async function docIdle(){ while (docBusy) await new Promise(r => setTimeout(r, 80)); }
 
 ;
 /* ---------- fonts ----------
@@ -750,32 +769,33 @@ async function ensureFont(info){
     return done({ font: local.family, weight: local.weight });
   }
 
-  status('בודק אם הגופן זמין להורדה…');
-  const meta = await fontsourceMeta(info.family);
-  status('');
-  const intro = h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } });
-  let buttons;
-  if (meta && !meta.offline){
-    intro.append(`הטקסט כתוב בגופן "${meta.family}"${wname}, והוא לא מותקן במחשב.`, h('br'),
-      `הגופן זמין להורדה חינמית מ-Google Fonts (רישיון ${meta.license || 'חופשי'}). להוריד ולהתקין אותו באפליקציה?`,
-      h('div', { class: 'hint', style: { marginTop: '8px' } }, 'ההורדה מתבצעת פעם אחת, והגופן יישאר מותקן באפליקציה גם בפעם הבאה.'));
-    buttons = [['הורד והתקן', 'download', 'primary'], ['בחירת קובץ גופן…', 'file'], ['גופן חלופי', 'fallback']];
-  } else {
-    intro.append(`הטקסט כתוב בגופן "${info.family}"${wname}, והוא לא נמצא במחשב.`, h('br'),
-      meta?.offline ? 'אין חיבור לאינטרנט, ולכן אי אפשר לבדוק אם הוא זמין להורדה.' : 'הגופן לא זמין להורדה חינמית (ייתכן שזה גופן מסחרי).',
-      h('br'), 'אם יש לך קובץ של הגופן אפשר לבחור אותו, או להמשיך עם גופן חלופי דומה.');
-    buttons = [['בחירת קובץ גופן…', 'file', 'primary'], ['גופן חלופי', 'fallback']];
-  }
-  const choice = await modal('גופן חסר', intro, buttons);
-  if (choice === 'download'){
-    const got = await busy(`מוריד את הגופן "${meta.family}"…`, async () => {
-      const d = await downloadFontsource(meta, info.weight);
-      await addFace(d.family, d.weight, d.parts, { source: 'download' });
-      await saveFont(d.family, d.weight, d.parts, 'download');
-      toast(`הגופן "${d.family}" (${WEIGHT_NAMES[d.weight] || d.weight}) הותקן`);
-      return { font: d.family, weight: d.weight };
-    });
-    if (got) return done(got);
+  // nothing leaves the computer before the user agrees: only then is the font's name looked up online
+  const intro = h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
+    `הטקסט כתוב בגופן "${info.family}"${wname}, והוא לא מותקן במחשב.`, h('br'),
+    'אפשר לחפש אותו להורדה חינמית (Google Fonts), לבחור קובץ גופן שיש לך, או להמשיך עם גופן חלופי דומה.',
+    h('div', { class: 'hint', style: { marginTop: '8px' } }, 'בחיפוש באינטרנט נשלח רק שם הגופן, לא תוכן המסמך. גופן שהורד נשאר מותקן באפליקציה גם בפעם הבאה.'));
+  const choice = await modal('גופן חסר', intro, [['חיפוש והורדה', 'online', 'primary'], ['בחירת קובץ גופן…', 'file'], ['גופן חלופי', 'fallback']]);
+  if (choice === 'online'){
+    status('בודק אם הגופן זמין להורדה…');
+    const meta = await fontsourceMeta(info.family);
+    status('');
+    if (meta && !meta.offline){
+      const got = await busy(`מוריד את הגופן "${meta.family}"…`, async () => {
+        const d = await downloadFontsource(meta, info.weight);
+        await addFace(d.family, d.weight, d.parts, { source: 'download' });
+        await saveFont(d.family, d.weight, d.parts, 'download');
+        toast(`הגופן "${d.family}" (${WEIGHT_NAMES[d.weight] || d.weight}) הותקן. רישיון: ${meta.license || 'חופשי'}`);
+        return { font: d.family, weight: d.weight };
+      });
+      if (got) return done(got);
+      return fallback;
+    }
+    const again = await modal('הגופן לא נמצא', h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } },
+      meta?.offline ? 'אין חיבור לאינטרנט, ולכן אי אפשר לבדוק אם הגופן זמין להורדה.' : `הגופן "${info.family}" לא זמין להורדה חינמית (ייתכן שזה גופן מסחרי).`,
+      h('br'), 'אם יש לך קובץ של הגופן אפשר לבחור אותו, או להמשיך עם גופן חלופי דומה.'),
+      [['בחירת קובץ גופן…', 'file', 'primary'], ['גופן חלופי', 'fallback']]);
+    if (again === 'file'){ const r = await addCustomFont(); if (r) return done(r); return fallback; }
+    if (again === 'fallback') return done(fallback);
     return fallback;
   }
   if (choice === 'file'){ const r = await addCustomFont(); if (r) return done(r); return fallback; }
@@ -867,7 +887,7 @@ const S = {
   formValues: {},         // fieldName -> value set by the user
   zoom: 1, tool: 'select', sel: null,
   style: { color: '#d92d20', fill: '', stroke: 2, opacity: 1, font: 'Alef', fontSize: 14, bold: false, align: 'auto', stamp: 'מאושר' },
-  undo: [], redo: [], dirty: false,
+  undo: [], redo: [], dirty: false, savedLen: 0,
   curPage: 0, renderGen: 0, pageEls: [], textCache: [],
 };
 const TOOL_STYLE = {   // default colours per tool
@@ -876,23 +896,34 @@ const TOOL_STYLE = {   // default colours per tool
 };
 
 function snapshot(){
+  if (S.undo.length < S.savedLen) S.savedLen = -1;   // the saved state can no longer be reached by undo
   S.undo.push({ bytes: S.bytes, annots: clone(S.annots), formValues: { ...S.formValues } });
-  if (S.undo.length > 80) S.undo.shift();
+  trimUndo();
+  if (S.undo.length > 80){ S.undo.shift(); S.savedLen--; }
   S.redo = []; S.dirty = true; updateQuick();
 }
 function dropLastSnapshot(){ S.undo.pop(); updateQuick(); }
 async function restore(st){
   const bytesChanged = st.bytes !== S.bytes;
-  S.annots = st.annots; S.formValues = st.formValues; S.sel = null; S.dirty = true;
+  S.annots = st.annots; S.formValues = st.formValues; S.sel = null; S.dirty = S.undo.length !== S.savedLen;
   if (bytesChanged){ S.bytes = st.bytes; await reloadPdf(true); }
   else { renderAllAnnots(); syncFormInputs(); }
   updateQuick(); refreshSide(); renderProps();
 }
-async function undo(){ if (!S.undo.length) return; commitEditing(); S.redo.push({ bytes: S.bytes, annots: clone(S.annots), formValues: { ...S.formValues } }); await restore(S.undo.pop()); }
-async function redo(){ if (!S.redo.length) return; commitEditing(); S.undo.push({ bytes: S.bytes, annots: clone(S.annots), formValues: { ...S.formValues } }); await restore(S.redo.pop()); }
+async function undo(){ if (!S.undo.length || docLocked()) return; commitEditing(); S.redo.push({ bytes: S.bytes, annots: clone(S.annots), formValues: { ...S.formValues } }); await withDoc(() => restore(S.undo.pop())); }
+async function redo(){ if (!S.redo.length || docLocked()) return; commitEditing(); S.undo.push({ bytes: S.bytes, annots: clone(S.annots), formValues: { ...S.formValues } }); await withDoc(() => restore(S.redo.pop())); }
 
 const findAnnot = id => S.annots.find(a => a.id === id);
 const selAnnot = () => S.sel ? findAnnot(S.sel) : null;
+/** the undo history keeps whole copies of the file after page operations: keep at most ~400 MB of them */
+function trimUndo(){
+  const seen = new Set(); let total = 0;
+  for (let k = S.undo.length - 1; k > 0; k--){
+    const b = S.undo[k].bytes; if (!b || seen.has(b)) continue;
+    seen.add(b); total += b.length;
+    if (total > 400e6){ S.undo.splice(0, k); S.savedLen -= k; return; }
+  }
+}
 
 ;
 /* ---------- loading & rendering pages (pdf.js) ---------- */
@@ -903,10 +934,10 @@ const viewerEl = () => $('#viewer');
    S always holds the document on screen. The others wait in DOCS with their own
    pages, edits, undo history, zoom and scroll position. */
 const DOC_KEYS = ['fileName', 'fileHandle', 'bytes', 'pdf', 'vps', 'annots', 'formWidgets', 'formValues', 'zoom', 'sel',
-  'undo', 'redo', 'dirty', 'curPage', 'textCache', 'coverChoice', 'fontMap', 'password'];
+  'undo', 'redo', 'dirty', 'curPage', 'textCache', 'coverChoice', 'fontMap', 'password', 'encrypted', 'fitMode', 'savedLen'];
 const DOCS = []; let curDoc = -1;
 const freshDoc = () => ({ fileName: null, fileHandle: null, bytes: null, pdf: null, vps: [], annots: [], formWidgets: [], formValues: {},
-  zoom: 1, sel: null, undo: [], redo: [], dirty: false, curPage: 0, textCache: [], coverChoice: null, fontMap: new Map(), password: undefined, scroll: 0 });
+  zoom: 1, sel: null, undo: [], redo: [], dirty: false, savedLen: 0, curPage: 0, textCache: [], coverChoice: null, fontMap: new Map(), password: undefined, encrypted: false, fitMode: null, scroll: 0 });
 const anyDirty = () => DOCS.some((d, i) => i === curDoc ? S.dirty : d.dirty);
 function stashDoc(){
   if (curDoc < 0 || !DOCS[curDoc]) return;
@@ -916,15 +947,16 @@ function stashDoc(){
 }
 async function showDoc(i){
   if (i === curDoc || !DOCS[i]) return;
+  searchRun++;   // a running search belongs to the previous document
   commitEditing(); closeNotePopup?.();
   stashDoc();
   curDoc = i; const d = DOCS[i];
   for (const k of DOC_KEYS) S[k] = d[k];
-  pageObserver?.disconnect(); thumbObserver?.disconnect();
+  pageObserver?.disconnect(); pageReleaser?.disconnect(); thumbObserver?.disconnect();
   $('#welcome').hidden = true;
   $('#pgCount').textContent = S.pdf.numPages; $('#pgInput').max = S.pdf.numPages;
   document.title = S.fileName + ' · PDF סטודיו';
-  setZoom(S.zoom);
+  setZoom(S.fitMode || S.zoom);
   viewerEl().scrollTop = d.scroll || 0;
   updateQuick(); refreshSide(true); renderProps();
 }
@@ -933,16 +965,23 @@ function renderDocTabs(){
   box.innerHTML = '';
   DOCS.forEach((d, i) => {
     const cur = i === curDoc, name = (cur ? S.fileName : d.fileName) || '', dirty = cur ? S.dirty : d.dirty;
-    box.append(h('div', { class: 'docTab' + (cur ? ' on' : ''), title: name + (dirty ? ' (יש שינויים שלא נשמרו)' : ''),
-      onclick: () => { if (!cur) showDoc(i); }, onauxclick: e => { if (e.button === 1) closeDoc(i); } },
+    box.append(h('div', { class: 'docTab' + (cur ? ' on' : ''), role: 'tab', tabindex: cur ? 0 : -1, 'aria-selected': String(cur),
+      onkeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && !cur && !docLocked()){ e.preventDefault(); showDoc(i); }
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); const t = box.children[(i + (e.key === 'ArrowLeft' ? 1 : -1) + DOCS.length) % DOCS.length]; t?.focus(); } },
+      title: name + (dirty ? ' (יש שינויים שלא נשמרו)' : ''),
+      onclick: () => { if (!cur && !docLocked()) showDoc(i); }, onauxclick: e => { if (e.button === 1) closeDoc(i); } },
       h('span', { class: 'dn' }, dirty ? h('b', { class: 'dot' }, '●') : '', name),
-      h('button', { class: 'dx', title: 'סגירת המסמך', onclick: e => { e.stopPropagation(); closeDoc(i); } }, '×')));
+      h('button', { class: 'dx', title: 'סגירת המסמך', 'aria-label': 'סגירת ' + name, tabindex: -1, onclick: e => { e.stopPropagation(); closeDoc(i); } }, '×')));
   });
-  box.hidden = !DOCS.length;
+  box.hidden = !DOCS.length; box.setAttribute('role', 'tablist');
 }
 
 /** opens a document in a new tab (the documents already open stay open) */
 async function openBytes(bytes, name, handle = null){
+  await docIdle();   // e.g. several files dropped at once, or a file opened while another one is loading
+  return withDoc(() => openBytesNow(bytes, name, handle));
+}
+async function openBytesNow(bytes, name, handle){
   if (S.pdf) commitEditing(), closeNotePopup?.();
   stashDoc();
   const prev = curDoc, d = freshDoc();
@@ -959,28 +998,45 @@ async function openBytes(bytes, name, handle = null){
   document.title = S.fileName + ' · PDF סטודיו';
   setZoom('fitw');
   updateQuick(); renderProps();
+  S.encrypted = isEncryptedBytes(bytes);
+  if (S.encrypted) encryptedNotice();
 }
 
+let loadGen = 0;
+/** (re)loads S.bytes into pdf.js. Pages are read in parallel batches; a load that was overtaken by a newer one
+    closes its own document and leaves the screen alone. */
 async function reloadPdf(keepScroll){
+  const gen = ++loadGen;
   const v = viewerEl();
   const ratio = keepScroll && v.scrollHeight ? v.scrollTop / v.scrollHeight : 0;
-  pageObserver?.disconnect(); thumbObserver?.disconnect(); S.renderGen++;
-  if (S.pdf){ try { await S.pdf.destroy(); } catch {} }
+  pageObserver?.disconnect(); pageReleaser?.disconnect(); thumbObserver?.disconnect(); S.renderGen++;
+  const old = S.pdf; S.pdf = null;
+  if (old){ try { await old.destroy(); } catch {} }
   const task = pdfjsLib.getDocument({ data: S.bytes.slice(), isEvalSupported: false, password: S.password || undefined });
   task.onPassword = (cb, reason) => {
     const p = prompt(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD ? 'הסיסמה שגויה. נסה שוב:' : 'המסמך מוגן בסיסמה. הזן סיסמה:');
     if (p == null){ task.destroy(); return; }
     S.password = p; cb(p);
   };
-  S.pdf = await task.promise;
-  S.vps = []; S.formWidgets = []; S.textCache = [];
-  for (let i = 1; i <= S.pdf.numPages; i++){
-    const page = await S.pdf.getPage(i);
-    S.vps.push(page.getViewport({ scale: 1 }));
-    let widgets = [];
-    try { widgets = (await page.getAnnotations({ intent: 'display' })).filter(a => a.subtype === 'Widget' && a.fieldName && !a.hidden); } catch {}
-    S.formWidgets.push(widgets);
-  }
+  const pdf = await task.promise;
+  const stale = () => { if (gen === loadGen) return false; pdf.destroy().catch(() => {}); return true; };
+  if (stale()) return;
+  try {
+    const n = pdf.numPages, vps = new Array(n), widgets = Array.from({ length: n }, () => []);
+    let hasFields = true; try { hasFields = !!(await pdf.getFieldObjects()); } catch {}
+    for (let s = 0; s < n; s += 32){
+      await Promise.all(Array.from({ length: Math.min(32, n - s) }, async (_, k) => {
+        const i = s + k;
+        let page; try { page = await pdf.getPage(i + 1); } catch { return; }   // a damaged page should not stop the whole document
+        vps[i] = page.getViewport({ scale: 1 });
+        if (hasFields) try { widgets[i] = (await page.getAnnotations({ intent: 'display' })).filter(a => a.subtype === 'Widget' && a.fieldName && !a.hidden); } catch {}
+      }));
+      if (stale()) return;
+    }
+    const any = vps.find(Boolean) || new pdfjsLib.PageViewport({ viewBox: [0, 0, 595, 842], scale: 1, rotation: 0 });
+    for (let i = 0; i < n; i++) if (!vps[i]) vps[i] = any;
+    S.pdf = pdf; S.vps = vps; S.formWidgets = widgets; S.textCache = [];
+  } catch (e){ pdf.destroy().catch(() => {}); throw e; }
   S.curPage = clamp(S.curPage, 0, S.pdf.numPages - 1);
   $('#pgCount').textContent = S.pdf.numPages;
   $('#pgInput').max = S.pdf.numPages;
@@ -990,12 +1046,19 @@ async function reloadPdf(keepScroll){
 }
 
 function buildPages(){
-  const wrap = $('#pages'); wrap.innerHTML = '';
+  const wrap = $('#pages');
+  for (const pe of S.pageEls || []) unrenderPage(pe);   // stop renders of the previous layout
+  wrap.innerHTML = '';
   S.renderGen++; S.pageEls = [];
-  pageObserver?.disconnect();
+  pageObserver?.disconnect(); pageReleaser?.disconnect();
   pageObserver = new IntersectionObserver(entries => {
     for (const e of entries) if (e.isIntersecting) renderPage(+e.target.dataset.i);
   }, { root: viewerEl(), rootMargin: '800px 0px' });
+  // pages far from the screen give their canvas memory back (a long document would otherwise keep every page)
+  pageReleaser = new IntersectionObserver(entries => {
+    for (const e of entries) if (!e.isIntersecting) unrenderPage(S.pageEls[+e.target.dataset.i]);
+  }, { root: viewerEl(), rootMargin: '4000px 0px' });
+  const annotPages = new Set(S.annots.map(a => a.page));
   S.vps.forEach((vp, i) => {
     const z = S.zoom;
     const layerStyle = { width: vp.width + 'px', height: vp.height + 'px', transform: `scale(${z})` };
@@ -1005,17 +1068,27 @@ function buildPages(){
       h('div', { class: 'annotLayer', style: layerStyle }),
       h('div', { class: 'pageNum' }, i + 1));
     S.pageEls[i] = { el, rendered: false };
-    wrap.append(el); pageObserver.observe(el);
-    renderAnnots(i); renderFormFields(i);
+    wrap.append(el); pageObserver.observe(el); pageReleaser.observe(el);
+    if (annotPages.has(i)) renderAnnots(i);
+    if (S.formWidgets[i]?.length) renderFormFields(i);
   });
   markCurrentPage();
 }
-
+let pageReleaser = null;
+function unrenderPage(pe){
+  if (!pe || !pe.rendered) return;
+  pe.rendered = false; pe.gen = -1;
+  try { pe.task?.cancel(); } catch {} try { pe.text?.cancel(); } catch {}
+  pe.task = pe.text = null;
+  const c = pe.el.querySelector('canvas'); if (c){ c.width = 0; c.height = 0; }
+  const tl = pe.el.querySelector('.textLayer'); if (tl) tl.innerHTML = '';
+}
 async function renderPage(i){
   const pe = S.pageEls[i]; if (!pe || pe.rendered) return;
-  pe.rendered = true; const gen = S.renderGen;
+  pe.rendered = true; const gen = S.renderGen, mine = pe.gen = Math.random();
+  const live = () => gen === S.renderGen && pe.gen === mine;
   let page; try { page = await S.pdf.getPage(i + 1); } catch { return; }
-  if (gen !== S.renderGen) return;
+  if (!live()) return;
   const vp = page.getViewport({ scale: S.zoom });
   let dpr = window.devicePixelRatio || 1;
   const maxPx = 16e6; if (vp.width * vp.height * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (vp.width * vp.height));
@@ -1023,19 +1096,24 @@ async function renderPage(i){
   const tmp = document.createElement('canvas');       // render off-screen, then swap: avoids flicker
   tmp.width = Math.floor(vp.width * dpr); tmp.height = Math.floor(vp.height * dpr);
   try {
-    await page.render({ canvasContext: tmp.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
-      annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS }).promise;
+    pe.task = page.render({ canvasContext: tmp.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
+      annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS });
+    await pe.task.promise;
   } catch (e){ if (e?.name !== 'RenderingCancelledException') console.warn(e); }
-  if (gen !== S.renderGen) return;
+  pe.task = null;
+  if (!live()){ tmp.width = tmp.height = 0; return; }
   c.width = tmp.width; c.height = tmp.height; c.style.width = vp.width + 'px'; c.style.height = vp.height + 'px';
-  c.getContext('2d').drawImage(tmp, 0, 0);
+  c.getContext('2d').drawImage(tmp, 0, 0); tmp.width = tmp.height = 0;
   const tl = pe.el.querySelector('.textLayer'); tl.innerHTML = '';
   tl.style.setProperty('--scale-factor', S.zoom);
-  try { await new pdfjsLib.TextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport: vp }).render(); } catch (e){ console.warn(e); }
+  try { pe.text = new pdfjsLib.TextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport: vp }); await pe.text.render(); }
+  catch (e){ if (e?.name !== 'AbortException') console.warn(e); }
+  pe.text = null;
 }
 
 function setZoom(z){
   if (!S.pdf) return;
+  S.fitMode = z === 'fitw' || z === 'fitp' ? z : null;   // a fit mode stays on: it is re-applied when the window or the panels change size
   const v = viewerEl();
   const vp = S.vps[S.curPage] || S.vps[0];
   let zoom = z;
@@ -1049,7 +1127,8 @@ function setZoom(z){
   goToPage(cur, false);
   const sel = $('#zSel');
   const opt = [...sel.options].find(o => Math.abs(+o.value - zoom) < 0.001);
-  if (opt) sel.value = opt.value;
+  if (S.fitMode) sel.value = S.fitMode;
+  else if (opt) sel.value = opt.value;
   else { let o = sel.querySelector('option[data-custom]'); if (!o){ o = h('option', { 'data-custom': 1 }); sel.prepend(o); } o.value = zoom; o.textContent = Math.round(zoom * 100) + '%'; sel.value = o.value; }
 }
 function zoomStep(dir){
@@ -1133,7 +1212,10 @@ function setBox(a, from, to){   // scale an annotation from bbox `from` to bbox 
   } else { a.x = to.x; a.y = to.y; a.w = Math.max(4, to.w); if (a.type !== 'text') a.h = Math.max(4, to.h); }
 }
 
-function renderAllAnnots(){ S.pageEls.forEach((_, i) => renderAnnots(i)); }
+function renderAllAnnots(){   // only pages that have (or had) something drawn on them
+  const pages = new Set(S.annots.map(a => a.page));
+  S.pageEls.forEach((pe, i) => { if (pages.has(i) || pe.el.querySelector('.annotLayer').childElementCount) renderAnnots(i); });
+}
 function renderAnnots(i){
   const pe = S.pageEls[i]; if (!pe) return;
   const layer = pe.el.querySelector('.annotLayer');
@@ -1245,7 +1327,7 @@ function updateAnnot(a, patch, withSnapshot = true){
 }
 
 /* ---- inline text editing ---- */
-function startEditText(id, selectAll = false){
+function startEditText(id, selectAll = false, undoIfSame = undefined){
   const a = findAnnot(id); if (!a) return;
   if (S.sel !== id) selectAnnot(id);
   const el = $(`.an-text[data-aid="${id}"]`, S.pageEls[a.page].el); if (!el) return;
@@ -1257,8 +1339,11 @@ function startEditText(id, selectAll = false){
   const r = document.createRange(); r.selectNodeContents(el); if (!selectAll) r.collapse(false);
   const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
   el.addEventListener('input', () => { a.h = el.offsetHeight; el.style.textAlign = textAlignOf({ ...a, text: el.innerText }); });
-  el.addEventListener('keydown', e => { if (e.key === 'Escape'){ e.preventDefault(); el.blur(); } e.stopPropagation(); });
-  el.addEventListener('blur', () => finishEditText(a, el), { once: true });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape'){ e.preventDefault(); el.blur(); } if (!(e.ctrlKey || e.metaKey)) e.stopPropagation(); });
+  const before = a.text;
+  el.addEventListener('blur', () => { finishEditText(a, el);
+    if (undoIfSame !== undefined && a.text === before && S.annots.includes(a)){ dropLastSnapshot(); S.dirty = undoIfSame; updateQuick(); }   // nothing changed
+  }, { once: true });
 }
 function finishEditText(a, el){
   const text = el.innerText.replace(/\n$/, '');
@@ -1333,8 +1418,8 @@ function startPan(e){
   const v = viewerEl(); const sx = e.clientX, sy = e.clientY, st = v.scrollTop, sl = v.scrollLeft;
   v.classList.add('dragging'); e.preventDefault();
   const mv = ev => { v.scrollTop = st - (ev.clientY - sy); v.scrollLeft = sl - (ev.clientX - sx); };
-  const up = () => { v.classList.remove('dragging'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  const up = () => { v.classList.remove('dragging'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);   // touch: the browser may take over the gesture
 }
 
 /* drag helper: calls move(dx,dy,ev) once the pointer actually moved; snapshot is taken on first move */
@@ -1346,8 +1431,8 @@ function drag(e, i, move, end){
     if (!moved){ moved = true; snapshot(); }
     move(dx, dy, p, ev);
   };
-  const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); end?.(moved, ev); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); end?.(moved, ev); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);   // touch: the browser may take over the gesture
 }
 
 function selectDown(e, i){
@@ -1440,20 +1525,20 @@ function drawDown(e, i){
     renderAnnots(i);
   };
   const up = () => {
-    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     const b = bbox(a);
     const tiny = a.type === 'ink' ? a.points.length < 2 : Math.max(b.w, b.h) < 3;
     if (tiny){ S.annots = S.annots.filter(x => x !== a); dropLastSnapshot(); renderAnnots(i); return; }
     renderAnnots(i); refreshSide();
   };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);   // touch: the browser may take over the gesture
 }
 
 function onDblClick(e){
   if (S.tool !== 'select') return;
   const t = e.target.closest('[data-aid]'); if (!t) return;
   const a = findAnnot(t.dataset.aid); if (!a) return;
-  if (a.type === 'text'){ snapshot(); startEditText(a.id); }
+  if (a.type === 'text'){ const wasDirty = S.dirty; snapshot(); startEditText(a.id, false, wasDirty); }
   else if (a.type === 'stamp'){
     const v = prompt('טקסט החותמת:', a.text); if (v != null && v.trim()) updateAnnot(a, { text: v.trim() });
   } else if (a.type === 'note') openNotePopup(a);
@@ -1567,7 +1652,7 @@ function openNotePopup(a, isNew = false){
     renderAnnots(a.page); refreshSide();
   } };
   ta.focus();
-  el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeNotePopup(); });
+  el.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey)) e.stopPropagation(); if (e.key === 'Escape') closeNotePopup(); });   // Ctrl+S etc. still reach the app
   el.addEventListener('pointerdown', e => e.stopPropagation());
 }
 document.addEventListener('pointerdown', e => { if (notePop && !e.target.closest('.note-pop') && !e.target.closest('.an-note')) closeNotePopup(); });
@@ -1607,11 +1692,16 @@ async function normalizeImage(dataUrl){
 }
 
 /* keyboard */
+let nudge = { id: null, t: 0 };
 function initKeys(){
   document.addEventListener('keydown', e => {
-    const inField = e.target.closest('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]');
+    const inField = e.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]');
     const mod = e.ctrlKey || e.metaKey;
-    const k = e.key.toLowerCase();
+    if ($('#modalRoot')?.childElementCount) return;   // a dialog is open: keys belong to it, not to the document behind
+    // physical keys (e.code), so shortcuts also work while the keyboard is set to Hebrew
+    const code = e.code || '';
+    const k = /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : /^(Digit|Numpad)[0-9]$/.test(code) ? code.slice(-1)
+      : code === 'Equal' || code === 'NumpadAdd' ? '=' : code === 'Minus' || code === 'NumpadSubtract' ? '-' : e.key.toLowerCase();
     if (mod && k === 'o'){ e.preventDefault(); openFile(); return; }
     if (mod && k === 's'){ e.preventDefault(); saveDoc(e.shiftKey); return; }
     if (mod && k === 'p'){ e.preventDefault(); printDoc(); return; }
@@ -1630,7 +1720,8 @@ function initKeys(){
     if (e.key === 'Escape'){ if (S.sel) selectAnnot(null); setTool('select'); return; }
     if (a && e.key.startsWith('Arrow')){
       e.preventDefault(); const st = e.shiftKey ? 10 : 1;
-      snapshot();
+      const now = Date.now(); if (nudge.id !== a.id || now - nudge.t > 800) snapshot();   // one undo step per burst of key presses
+      nudge = { id: a.id, t: now };
       moveAnnot(a, e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0);
       renderAnnots(a.page); return;
     }
@@ -1658,7 +1749,7 @@ function vpAngle(vp, x, y, dx = 1, dy = 0){
 const deg = d => PDFLib.degrees(d);
 
 async function loadLibDoc(bytes){
-  const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadEditable(bytes);
   doc.registerFontkit(fontkit);
   return doc;
 }
@@ -1854,27 +1945,56 @@ async function buildPdf({ only = null, forms = true, includeRedact = true } = {}
 async function applyForms(doc, getFont){
   const entries = Object.entries(S.formValues); if (!entries.length) return;
   const form = doc.getForm(); const font = (await getFont('Alef', 400)).primary;
+  const N = PDFLib.PDFName.of;
+  // other readers must show our appearances (they can't shape Hebrew from the stored value with Helvetica)
+  // and, when a field is edited there, use a font that has Hebrew
+  const acro = form.acroForm.dict;
+  acro.set(N('NeedAppearances'), PDFLib.PDFBool.False);
+  let dr = acro.lookup(N('DR')); if (!(dr instanceof PDFLib.PDFDict)){ dr = doc.context.obj({}); acro.set(N('DR'), dr); }
+  let drf = dr.lookup(N('Font')); if (!(drf instanceof PDFLib.PDFDict)){ drf = doc.context.obj({}); dr.set(N('Font'), drf); }
+  drf.set(N('PSAlef'), font.ref);
+  const daSize = f => { const m = /([\d.]+)\s+Tf/.exec(f.acroField.getDefaultAppearance?.() || ''); return m ? +m[1] : 0; };
+  // widget state names ("on" values) of a button field
+  const onState = w => { const ap = w.dict.lookup(N('AP'))?.lookup?.(N('N')); if (!(ap instanceof PDFLib.PDFDict)) return null;
+    for (const k of ap.keys()) if (k.decodeText() !== 'Off') return k.decodeText(); return null; };
+
   for (const [name, val] of entries){
     let f; try { f = form.getField(name); } catch { continue; }
     try {
       if (f instanceof PDFLib.PDFTextField){
-        const txt = String(val ?? ''); const rtl = hasRTL(txt);
-        if (rtl) f.setAlignment(PDFLib.TextAlignment.Right);
-        // appearance is drawn in visual order, the stored value stays logical (searchable, editable)
-        f.setText(rtl ? txt.split('\n').map(l => visualLine(l, 'rtl')).join('\n') : txt);
-        f.updateAppearances(font);
-        if (rtl) f.acroField.setValue(PDFLib.PDFHexString.fromText(txt));
-      } else if (f instanceof PDFLib.PDFCheckBox){ val ? f.check() : f.uncheck(); }
-      else if (f instanceof PDFLib.PDFRadioGroup){ if (val) f.select(val); }
-      else if (f instanceof PDFLib.PDFDropdown || f instanceof PDFLib.PDFOptionList){
-        if (val){
-          f.select(val);
-          // draw the appearance from visual-order copies of the option texts
-          const vis = arr => arr.map(v => hasRTL(v) ? visualLine(v, 'rtl') : v);
-          const gs = f.getSelected, go = f.getOptions;
-          f.getSelected = () => vis(gs.call(f)); f.getOptions = () => vis(go.call(f));
-          try { f.updateAppearances(font); } finally { delete f.getSelected; delete f.getOptions; }
+        const txt = String(val ?? '');
+        const dir = baseDir(txt), rtl = dir === 'rtl';
+        let size = daSize(f); if (!size){ size = 10; f.setFontSize(size); }
+        f.setAlignment(rtl ? PDFLib.TextAlignment.Right : PDFLib.TextAlignment.Left);
+        let lines = txt.split('\n');
+        if (f.isMultiline()){
+          // wrap the logical text first, then turn each line into visual order (wrapping visual text puts words on the wrong lines)
+          const r = f.acroField.getWidgets()[0]?.getRectangle(); const maxW = Math.max(20, (r?.width || 200) - 4);
+          lines = lines.flatMap(line => { const out = []; let cur = '';
+            for (const word of line.split(' ')){ const t = cur ? cur + ' ' + word : word;
+              if (cur && font.widthOfTextAtSize(t, size) > maxW){ out.push(cur); cur = word; } else cur = t; }
+            out.push(cur); return out; });
         }
+        f.setText(lines.map(l => hasRTL(l) ? visualLine(l, baseDir(l) === 'neutral' ? dir : baseDir(l)) : l).join('\n'));
+        f.updateAppearances(font);
+        f.acroField.setValue(PDFLib.PDFHexString.fromText(txt));   // the stored value stays logical (searchable, editable)
+        f.acroField.setDefaultAppearance(`/PSAlef ${size} Tf 0 g`);
+      } else if (f instanceof PDFLib.PDFCheckBox){ val ? f.check() : f.uncheck(); }
+      else if (f instanceof PDFLib.PDFRadioGroup){
+        // the value is the widget's state name; set it directly (select() only knows /Opt export strings)
+        const st = val ? String(val) : 'Off';
+        for (const w of f.acroField.getWidgets()) w.dict.set(N('AS'), N(onState(w) === st ? st : 'Off'));
+        f.acroField.dict.set(N('V'), N(st));
+      } else if (f instanceof PDFLib.PDFDropdown || f instanceof PDFLib.PDFOptionList){
+        if (!val){ f.clear(); f.updateAppearances(font); continue; }
+        // store the export value, show the option's text (select() would turn a dropdown into an editable one)
+        const opts = (S.formWidgets.flat().find(w => w.fieldName === name)?.options) || [];
+        const shown = opts.find(o => (o.exportValue ?? o.displayValue) === val)?.displayValue ?? String(val);
+        f.acroField.dict.set(N('V'), PDFLib.PDFHexString.fromText(String(val)));
+        const vis = v => hasRTL(v) ? visualLine(v, 'rtl') : v;
+        const go = f.getOptions;
+        f.getSelected = () => [vis(shown)]; f.getOptions = () => go.call(f).map(vis);
+        try { f.updateAppearances(font); } finally { delete f.getSelected; delete f.getOptions; }
       }
     } catch (e){ console.warn('form field', name, e); }
   }
@@ -1895,6 +2015,10 @@ async function openFile(){
 
 async function finalBytes(){
   commitEditing(); closeNotePopup();
+  if (S.encrypted){   // pdf-lib can't rewrite it: save as is when nothing changed, otherwise explain
+    if (!S.annots.length && !Object.keys(S.formValues).length) return S.bytes;
+    throw new Error(ENCRYPTED_MSG);
+  }
   if (S.annots.some(a => a.type === 'redact')){
     if (confirm('יש אזורים שסומנו להשחרה ועדיין לא הוחלו. להחיל את ההשחרה לפני השמירה?\n(ביטול = שמירה בלי האזורים המסומנים)')) await applyRedactions(true);
   }
@@ -1913,8 +2037,8 @@ async function finalBytes(){
 }
 
 async function saveDoc(saveAs = false){
-  if (!S.pdf) return;
-  await busy('שומר…', async () => {
+  if (!S.pdf || docLocked()) return;
+  await withDoc(() => busy('שומר…', async () => {
     const bytes = await finalBytes();
     let handle = saveAs ? null : S.fileHandle;
     if (!handle && 'showSaveFilePicker' in window){
@@ -1929,20 +2053,21 @@ async function saveDoc(saveAs = false){
       } catch (e){ console.warn(e); download(bytes, S.fileName); }
     } else download(bytes, S.fileName);
     // edits stay editable after saving: the file is always rebuilt from the base document + edits
-    S.dirty = false;
+    S.dirty = false; S.savedLen = S.undo.length;
     document.title = S.fileName + ' · PDF סטודיו';
     updateQuick(); renderProps();
     toast('המסמך נשמר: ' + S.fileName);
-  });
+  }));
 }
 
 async function printDoc(){
   if (!S.pdf) return;
   await busy('מכין להדפסה…', async () => {
-    let bytes = await buildPdf({ includeRedact: true });
+    if (S.encrypted){ if (S.annots.length) toast('המסמך מוצפן: מודפס בלי השינויים שלא נשמרו', 'err'); }
+    let bytes = S.encrypted ? S.bytes : await buildPdf({ includeRedact: true });
     // the copy handed to the browser's PDF viewer for printing carries no scripts or automatic actions
-    const pdoc = await loadLibDoc(bytes); sanitizeDoc(pdoc, { metadata: false, attachments: false, scripts: true }); pruneUnreachable(pdoc);
-    bytes = await pdoc.save({ updateFieldAppearances: false });
+    if (!S.encrypted){ const pdoc = await loadLibDoc(bytes); sanitizeDoc(pdoc, { metadata: false, attachments: false, scripts: true }); pruneUnreachable(pdoc);
+      bytes = await pdoc.save({ updateFieldAppearances: false }); }
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const fr = h('iframe', { style: { position: 'fixed', width: '1px', height: '1px', opacity: 0, border: 0, right: 0, bottom: 0 }, src: url });
     document.body.append(fr);
@@ -1958,8 +2083,14 @@ async function printDoc(){
 
 ;
 /* ---------- document & page operations (they change the base PDF; all undoable) ---------- */
+let byteOpRunning = false;
 async function byteOp(label, fn, { flattenPages = null } = {}){
+  if (byteOpRunning){ toast('רגע, הפעולה הקודמת עדיין מתבצעת…'); return; }
   commitEditing();
+  byteOpRunning = true;
+  try { return await withDoc(() => byteOpNow(label, fn, flattenPages)); } finally { byteOpRunning = false; }
+}
+async function byteOpNow(label, fn, flattenPages){
   return busy(label, async () => {
     const prev = { bytes: S.bytes, annots: clone(S.annots), formValues: { ...S.formValues } };
     try {
@@ -1973,7 +2104,7 @@ async function byteOp(label, fn, { flattenPages = null } = {}){
       const remap = await fn(doc);
       pruneUnreachable(doc);   // removed pages and replaced content must not stay hidden in the file
       const out = await doc.save({ updateFieldAppearances: false });
-      S.undo.push(prev); S.redo = []; S.dirty = true;
+      if (S.undo.length < S.savedLen) S.savedLen = -1; S.undo.push(prev); trimUndo(); S.redo = []; S.dirty = true;
       S.bytes = out;
       if (typeof remap === 'function') S.annots = S.annots.map(a => ({ ...a, page: remap(a.page) })).filter(a => a.page >= 0);
       S.sel = null;
@@ -1983,17 +2114,31 @@ async function byteOp(label, fn, { flattenPages = null } = {}){
   });
 }
 
-function rotatePages(idxs, delta){
+async function rotatePages(idxs, delta){
+  // rotating rewrites the page: pending redactions and white covers there are applied first, never dropped
+  const marked = S.annots.filter(a => (a.type === 'redact' || a.type === 'whiteout') && idxs.includes(a.page));
+  if (marked.length){
+    const c = await modal('יש סימונים בעמודים שמסובבים', h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } },
+      'בעמודים האלה יש אזורים שסומנו להשחרה או כוסו בלבן. לפני הסיבוב צריך להחיל אותם לצמיתות: התוכן שמתחתיהם יוסר, והעמודים האלה יהפכו לתמונה.'),
+      [['החלה וסיבוב', 'go', 'primary'], ['ביטול', null]]);
+    if (!c) return;
+    await applyRedactions(true, { covers: true, pages: idxs });
+  }
   return byteOp('מסובב…', doc => {
     for (const i of idxs){ const p = doc.getPage(i); p.setRotation(deg(((p.getRotation().angle + delta) % 360 + 360) % 360)); }
-    if (S.annots.some(a => a.type === 'redact' && idxs.includes(a.page))) S.annots = S.annots.filter(a => !(a.type === 'redact' && idxs.includes(a.page)));
   }, { flattenPages: idxs });
 }
 function deletePages(idxs){
   if (idxs.length >= S.vps.length){ toast('אי אפשר למחוק את כל העמודים', 'err'); return; }
   const set = new Set(idxs);
   return byteOp('מוחק עמודים…', doc => {
-    [...idxs].sort((a, b) => b - a).forEach(i => doc.removePage(i));
+    const gone = new Map();
+    for (const i of [...idxs].sort((a, b) => b - a)){
+      removePageFields(doc, i);
+      gone.set(doc.getPage(i).ref.tag, PDFLib.PDFNull);
+      doc.removePage(i);
+    }
+    replaceRefsMap(doc, gone);   // bookmarks, links and the structure tree no longer reach the deleted pages
     return old => set.has(old) ? -1 : old - idxs.filter(i => i < old).length;
   });
 }
@@ -2021,7 +2166,7 @@ async function insertPdfFiles(at){
   return byteOp('מצרף קבצים…', async doc => {
     let k = at;
     for (const f of files){
-      const src = await PDFLib.PDFDocument.load(await readFile(f), { ignoreEncryption: true });
+      const src = await loadEditable(await readFile(f), `הקובץ "${f.name}"`);
       const pages = await doc.copyPages(src, src.getPageIndices());
       for (const p of pages) doc.insertPage(k++, p);
     }
@@ -2067,7 +2212,7 @@ async function newFromImages(){
 async function extractPages(idxs, alsoDelete = false){
   if (!idxs.length) return;
   await busy('מחלץ עמודים…', async () => {
-    const src = await PDFLib.PDFDocument.load(await buildPdf({ includeRedact: false }), { ignoreEncryption: true });
+    const src = await loadEditable(await finalBytes());   // same checks as saving: pending redactions, white covers
     const out = await PDFLib.PDFDocument.create();
     (await out.copyPages(src, idxs)).forEach(p => out.addPage(p));
     download(await out.save(), `${baseName(S.fileName)} - עמודים ${idxs.map(i => i + 1).join(',')}.pdf`.slice(0, 150));
@@ -2076,7 +2221,7 @@ async function extractPages(idxs, alsoDelete = false){
 }
 async function splitEvery(n){
   await busy('מפצל…', async () => {
-    const src = await PDFLib.PDFDocument.load(await buildPdf({ includeRedact: false }), { ignoreEncryption: true });
+    const src = await loadEditable(await finalBytes());   // same checks as saving: pending redactions, white covers
     const total = src.getPageCount();
     for (let s0 = 0, part = 1; s0 < total; s0 += n, part++){
       const out = await PDFLib.PDFDocument.create();
@@ -2094,9 +2239,14 @@ function drawCenteredText(page, vp, font, text, size, cx, cy, angleDeg, color, o
   const t = angleDeg * Math.PI / 180;
   const d = { x: Math.cos(t), y: -Math.sin(t) }, n = { x: Math.sin(t), y: Math.cos(t) };   // along / below the baseline
   const { asc, desc } = fontMetrics(font, size); const drop = (asc - desc) / 2;
-  const sx = cx - d.x * tw / 2 + n.x * drop, sy = cy - d.y * tw / 2 + n.y * drop;
-  const o = PT(vp, sx, sy);
-  page.drawText(vis, { x: o.x, y: o.y, size, font, color, opacity, rotate: deg(vpAngle(vp, sx, sy, d.x, d.y)) });
+  let sx = cx - d.x * tw / 2 + n.x * drop, sy = cy - d.y * tw / 2 + n.y * drop;
+  const rotate = deg(vpAngle(vp, sx, sy, d.x, d.y));
+  // one run per font (Hebrew / Latin fallback), advancing along the rotated baseline
+  for (const r of asSet(font).runs(vis)){
+    const o = PT(vp, sx, sy);
+    if (r.text.trim()) page.drawText(r.text, { x: o.x, y: o.y, size, font: r.font, color, opacity, rotate });
+    const w = r.font.widthOfTextAtSize(r.text, size); sx += d.x * w; sy += d.y * w;
+  }
   return tw;
 }
 function addWatermark(o){
@@ -2138,10 +2288,14 @@ function setDocProps(p){
 /** Burns marked areas into the page image: "redact" areas black, and (covers = true) white-out areas white.
     The page is replaced by an image, its old content, form fields and every reference to it are removed,
     so the covered text can't be recovered from the saved file. */
-async function applyRedactions(skipConfirm = false, { covers = false } = {}){
-  const reds = S.annots.filter(a => a.type === 'redact' || (covers && a.type === 'whiteout'));
+async function applyRedactions(skipConfirm = false, { covers = false, pages: only = null } = {}){
+  const reds = S.annots.filter(a => (a.type === 'redact' || (covers && a.type === 'whiteout')) && (!only || only.includes(a.page)));
   if (!reds.length){ toast('אין אזורים מסומנים להשחרה. סמן אזורים בכלי "סימון להשחרה".'); return; }
   if (!skipConfirm && !confirm('ההשחרה מוחקת לצמיתות את התוכן שמתחת לאזורים המסומנים.\nהעמודים המושפעים יהפכו לתמונה (הטקסט בהם לא יהיה ניתן לבחירה או חיפוש).\n\nלהמשיך?')) return;
+  // the page image must show what the user typed into form fields, not the values stored in the file
+  if (Object.keys(S.formValues).length && [...new Set(reds.map(a => a.page))].some(i => S.formWidgets[i]?.length)) await withDoc(async () => {
+    S.bytes = await buildPdf({ only: () => false, forms: true }); S.formValues = {}; S.dirty = true; await reloadPdf(true);
+  });
   const pages = [...new Set(reds.map(a => a.page))];
   await byteOp('מחיל השחרות…', async doc => {
     const scale = 150 / 72;   // 150 dpi
@@ -2326,11 +2480,12 @@ function clearForm(){
 
 /* ---------- search ---------- */
 async function pageText(i){
-  if (S.textCache[i]) return S.textCache[i];
-  const page = await S.pdf.getPage(i + 1);
+  const cache = S.textCache, pdf = S.pdf;   // this document's, even if another tab is shown meanwhile
+  if (cache[i]) return cache[i];
+  const page = await pdf.getPage(i + 1);
   const tc = await page.getTextContent();
   const items = tc.items.filter(it => it.str != null);
-  return (S.textCache[i] = { items, styles: tc.styles });
+  return (cache[i] = { items, styles: tc.styles });
 }
 let searchRun = 0;
 async function runSearch(q, out){
@@ -2468,7 +2623,7 @@ function renderNav(){
   const n = $('#navTabs'); n.innerHTML = '';
   for (const [id, label] of NAV) n.append(h('button', { class: tpOpen && tpView === id ? 'on' : '', onclick: () => (tpOpen && tpView === id && id !== 'home') ? openTools('home') : openTools(id) }, label));
 }
-const refit = () => { const v = $('#zSel').value; if (S.pdf && (v === 'fitw' || v === 'fitp')) setZoom(v); };
+const refit = () => { if (S.pdf && S.fitMode) setZoom(S.fitMode); };
 let tpWasOpen = true;
 function renderToolPanel(){
   if (tpWasOpen !== tpOpen){ tpWasOpen = tpOpen; setTimeout(refit, 0); }
@@ -2562,6 +2717,7 @@ function appMenu(anchor){
     { icon: 'print', label: 'הדפסה', key: 'Ctrl+P', disabled: !S.pdf, run: C.print }, '-',
     { icon: 'info', label: 'מאפייני מסמך', disabled: !S.pdf, run: C.docProps },
     { icon: 'clear', label: 'הסרת מידע מוסתר', disabled: !S.pdf, run: () => sanitizeDialog() },
+    { icon: 'newdoc', label: 'יצירת עותק לעריכה (למסמך מוצפן)', disabled: !S.pdf, run: () => editableCopy() },
     { icon: 'font', label: 'גופנים', run: () => fontsDialog() },
     { icon: 'clear', label: 'סגירת המסמך', disabled: !S.pdf, run: () => closeDoc() }, '-',
     { icon: 'export', label: 'התקנת האפליקציה במחשב', run: () => installApp() },
@@ -2640,25 +2796,33 @@ function renderPageActs(){
 
 /** closes one tab (the one on screen by default); asks first when it has unsaved changes */
 async function closeDoc(i = curDoc){
-  if (!S.pdf || i < 0 || !DOCS[i]) return;
-  if (i !== curDoc) await showDoc(i);
-  if (S.dirty){
+  if (!S.pdf || i < 0 || !DOCS[i] || docLocked()) return;
+  const back = i === curDoc ? null : DOCS[curDoc];   // the tab to come back to
+  const d = DOCS[i];
+  if (i === curDoc ? S.dirty : d.dirty){
+    if (i !== curDoc) await showDoc(i);   // show the document the question is about
     const c = await modal('לשמור את השינויים?', h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } },
       `יש שינויים שלא נשמרו במסמך "${S.fileName}". לשמור אותם לפני הסגירה?`),
       [['שמירה', 'save', 'primary'], ['סגירה בלי שמירה', 'discard'], ['ביטול', null]]);
-    if (!c) return;
+    if (!c){ if (back) await showDoc(DOCS.indexOf(back)); return; }
     if (c === 'save'){ await saveDoc(); if (S.dirty) return; }   // save cancelled or failed: keep it open
   }
-  commitEditing(); closeNotePopup?.();
-  pageObserver?.disconnect();
-  try { await S.pdf.destroy(); } catch {}
-  DOCS.splice(curDoc, 1);
-  const next = Math.min(curDoc, DOCS.length - 1); curDoc = -1;
-  if (next >= 0) return showDoc(next);
-  resetEmpty();
+  if (DOCS[curDoc] === d){
+    commitEditing(); closeNotePopup?.();
+    pageObserver?.disconnect(); pageReleaser?.disconnect(); for (const pe of S.pageEls || []) unrenderPage(pe);
+    try { await S.pdf.destroy(); } catch {}
+    DOCS.splice(curDoc, 1); curDoc = -1;
+    const next = back ? DOCS.indexOf(back) : Math.min(i, DOCS.length - 1);
+    if (next >= 0) return showDoc(next);
+    return resetEmpty();
+  }
+  // a tab in the background: nothing on screen changes
+  try { await d.pdf?.destroy(); } catch {}
+  const k = DOCS.indexOf(d); DOCS.splice(k, 1); if (k < curDoc) curDoc--;
+  renderDocTabs();
 }
 function resetEmpty(){
-  Object.assign(S, { pdf: null, bytes: null, fileName: null, fileHandle: null, annots: [], formValues: {}, undo: [], redo: [], sel: null, dirty: false, vps: [], curPage: 0 });
+  Object.assign(S, { pdf: null, bytes: null, fileName: null, fileHandle: null, annots: [], formValues: {}, undo: [], redo: [], sel: null, dirty: false, savedLen: 0, vps: [], curPage: 0 });
   if (S.pageEls) S.pageEls = [];
   $('#pages').innerHTML = ''; $('#welcome').hidden = false; document.title = 'PDF סטודיו';
   $('#pgCount').textContent = '0'; $('#pgInput').value = 1;
@@ -2682,6 +2846,7 @@ function renderSideTabs(){
 let thumbObserver = null;
 function refreshSide(force = false){
   const body = $('#sideBody');
+  if (!S.pdf) thumbObserver?.disconnect();
   if (sideTab === 'thumbs'){
     if (!force && body.dataset.kind === 'thumbs' && body.dataset.bytesId === String(bytesId(S.bytes))) return;
     body.dataset.kind = 'thumbs'; body.dataset.bytesId = bytesId(S.bytes);
@@ -2808,7 +2973,7 @@ function renderProps(){
   }
   if (has('stamp') && !a){
     p.append(h('div', { class: 'field' }, h('label', {}, 'טקסט החותמת'),
-      h('select', { class: 'inp', onchange: e => setStyle({ stamp: e.target.value }) }, STAMPS.map(t => h('option', { value: t, selected: st.stamp === t }, t)), h('option', { value: '__custom' }, 'אחר…'))));
+      h('select', { class: 'inp', onchange: e => { if (e.target.value !== '__custom') setStyle({ stamp: e.target.value }); } }, STAMPS.map(t => h('option', { value: t, selected: st.stamp === t }, t)), h('option', { value: '__custom' }, 'אחר…'))));
     const sel = p.querySelector('select:last-of-type');
     sel.addEventListener('change', () => { if (sel.value === '__custom'){ const v = prompt('טקסט החותמת:'); if (v) { S.style.stamp = v; STAMPS.unshift(v); } renderProps(); } });
   }
@@ -2830,14 +2995,26 @@ function renderProps(){
 /* ---------- dialogs ---------- */
 function modal(title, body, buttons){
   return new Promise(resolve => {
+    const prevFocus = document.activeElement;
+    const id = 'mdl' + Math.random().toString(36).slice(2, 8);
     const bg = h('div', { class: 'modal-bg' });
-    const close = v => { bg.remove(); resolve(v); };
-    const m = h('div', { class: 'modal' }, h('h3', {}, title), h('div', { class: 'mb' }, body),
+    const close = v => { bg.remove(); try { prevFocus?.focus?.(); } catch {} resolve(v); };
+    const m = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id }, h('h3', { id }, title), h('div', { class: 'mb' }, body),
       h('div', { class: 'mf' }, buttons.map(([label, val, cls]) => h('button', { class: 'btn ' + (cls || ''), onclick: () => close(typeof val === 'function' ? val() : val) }, label))));
     bg.append(m); bg.addEventListener('pointerdown', e => { if (e.target === bg) close(null); });
-    bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(null); });
+    bg.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape'){ e.preventDefault(); close(null); return; }
+      if (e.key === 'Tab'){   // keep the focus inside the dialog
+        const f = [...m.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1){ e.preventDefault(); f[0].focus(); }
+      }
+    });
     $('#modalRoot').append(bg);
-    setTimeout(() => m.querySelector('input,textarea,select')?.focus(), 0);
+    setTimeout(() => (m.querySelector('input,textarea,select') || m.querySelector('.mf .primary') || m.querySelector('.mf button'))?.focus(), 0);
   });
 }
 const fld = (label, el) => h('div', { class: 'field' }, h('label', {}, label), el);
@@ -2960,7 +3137,7 @@ function initUI(){
   $('#btnInstall').onclick = installApp; if (APP.installEvent) $('#btnInstall').hidden = false;
   $('#spClose').onclick = () => showSide(sideTab, false);
   for (const [id, ic] of [['pgPrev', 'up'], ['pgNext', 'down'], ['zIn', 'zoomin'], ['zOut', 'zoomout'], ['zFit', 'fit']]) $('#' + id).append(icon(ic));
-  $('#zFit').onclick = () => S.pdf && setZoom($('#zSel').value === 'fitw' ? 'fitp' : 'fitw');
+  $('#zFit').onclick = () => S.pdf && setZoom(S.fitMode === 'fitw' ? 'fitp' : 'fitw');
   initPointer(); initKeys();
   $('#wOpen').onclick = openFile;
   $('#wNew').onclick = () => newBlankDoc();
@@ -2972,7 +3149,7 @@ function initUI(){
   $('#zIn').onclick = () => zoomStep(1);
   $('#zOut').onclick = () => zoomStep(-1);
   $('#zSel').onchange = e => setZoom(e.target.value);
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.pdf && ['fitw', 'fitp'].includes($('#zSel').value)) setZoom($('#zSel').value); }, 200); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(refit, 200); });
 
   // drag & drop: PDF -> open (or append with Shift), image -> insert on the page
   const v = viewerEl();
@@ -2987,7 +3164,7 @@ function initUI(){
     if (pdfs.length){
       if (S.pdf && (e.shiftKey || confirm('לצרף את הקובץ לסוף המסמך הנוכחי?\n(ביטול = פתיחה כמסמך נפרד)'))){
         await byteOp('מצרף…', async doc => {
-          for (const f of pdfs){ const src = await PDFLib.PDFDocument.load(await readFile(f), { ignoreEncryption: true }); (await doc.copyPages(src, src.getPageIndices())).forEach(p => doc.addPage(p)); }
+          for (const f of pdfs){ const src = await loadEditable(await readFile(f), `הקובץ "${f.name}"`); (await doc.copyPages(src, src.getPageIndices())).forEach(p => doc.addPage(p)); }
         });
       } else busy('פותח…', async () => { for (const f of pdfs) await openBytes(await readFile(f), f.name); });
     } else if (imgs.length && S.pdf){
@@ -3024,7 +3201,7 @@ function initUI(){
    Recognised words are written into the page as invisible text (render mode 3) exactly over the
    scanned words, like Acrobat's "Recognize text": the page looks the same but becomes searchable,
    selectable and copyable. */
-let ocrWorker = null, ocrKey = '', ocrLog = null;
+let ocrWorker = null, ocrKey = '', ocrLog = null, ocrIdle = 0;
 async function getOcrWorker(langs){
   const key = langs.join('+');
   if (ocrWorker && ocrKey === key) return ocrWorker;
@@ -3044,13 +3221,15 @@ ${new TextDecoder().decode(embedded('ocr-core'))}
 ;self.TesseractCore=TesseractCore;
 ${new TextDecoder().decode(embedded('ocr-worker'))}`;
   const workerUrl = blobUrl(new TextEncoder().encode(src));
-  ocrWorker = await withTimeout(Tesseract.createWorker(key, 1, {
+  const creating = Tesseract.createWorker(key, 1, {
     workerPath: workerUrl, workerBlobURL: false, langPath: 'https://ocr-data.local/tessdata',
     corePath: 'embedded-core.js',
     cacheMethod: 'none', gzip: true,
     logger: m => ocrLog?.(m),
     errorHandler: e => console.warn('OCR', e),
-  }), 90000);
+  });
+  try { ocrWorker = await withTimeout(creating, 90000); }
+  catch (e){ creating.then(w => w.terminate()).catch(() => {}); throw e; }   // a worker that starts too late is closed
   await ocrWorker.setParameters({ preserve_interword_spaces: '1' });
   ocrKey = key;
   return ocrWorker;
@@ -3095,27 +3274,33 @@ async function ocrDialog(){
 
 async function runOcr({ pages, langs, skipText, addLayer }){
   commitEditing();
-  let cancelled = false;
+  let cancelled = false, cancelNow;
+  const cancelP = new Promise((_, rej) => { cancelNow = () => rej(Object.assign(new Error('cancelled'), { cancelled: true })); });
+  cancelP.catch(() => {});
+  const target = DOCS[curDoc];   // the results belong to this document even if another tab is opened meanwhile
+  clearTimeout(ocrIdle);
   const bar = h('div', { style: { height: '8px', background: 'var(--accent)', width: '0%', borderRadius: '4px', transition: 'width .2s' } });
   const label = h('div', { style: { marginBottom: '8px' } }, 'טוען את מנוע הזיהוי…');
-  const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal' }, h('h3', {}, 'זיהוי טקסט'),
+  const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'זיהוי טקסט' }, h('h3', {}, 'זיהוי טקסט'),
     h('div', { class: 'mb', style: { width: '400px' } }, label, h('div', { style: { background: '#e5e7ee', borderRadius: '4px' } }, bar)),
-    h('div', { class: 'mf' }, h('button', { class: 'btn', onclick: () => { cancelled = true; label.textContent = 'מבטל…'; killOcrWorker(); } }, 'ביטול'))));
-  $('#modalRoot').append(bg);
+    h('div', { class: 'mf' }, h('button', { class: 'btn', onclick: () => { cancelled = true; label.textContent = 'מבטל…'; cancelNow(); killOcrWorker(); } }, 'ביטול'))));
+  $('#modalRoot').append(bg); setTimeout(() => bg.querySelector('button')?.focus(), 0);
+  bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Tab') e.preventDefault(); });
   const results = [];
   let k = 0;
   const setProg = (pageFrac, text) => { bar.style.width = Math.round((k + pageFrac) / pages.length * 100) + '%'; if (text) label.textContent = text; };
   try {
-    const worker = await getOcrWorker(langs);
+    const worker = await Promise.race([getOcrWorker(langs), cancelP]);
     for (const i of pages){
-      if (cancelled) break;
+      if (cancelled || DOCS[curDoc] !== target){ cancelled = true; break; }
       if (skipText && await pageHasText(i)){ k++; setProg(0, `עמוד ${i + 1} כבר מכיל טקסט, מדלג…`); continue; }
       setProg(0, `מזהה עמוד ${i + 1} (${k + 1} מתוך ${pages.length})…`);
       ocrLog = m => { if (m.status === 'recognizing text') setProg(m.progress * 0.95); };
       const vp = S.vps[i];
       const scale = Math.min(300 / 72, Math.sqrt(14e6 / (vp.width * vp.height)));
       const canvas = await renderToCanvas(i, scale, true);
-      const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+      const { data } = await Promise.race([worker.recognize(canvas, {}, { text: true, blocks: true }), cancelP]);
+      canvas.width = canvas.height = 0;
       const words = [];
       for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) for (const w of l.words){
         const wt = w.text.replace(BIDI_CTRL, '');
@@ -3126,9 +3311,10 @@ async function runOcr({ pages, langs, skipText, addLayer }){
       k++; setProg(0);
     }
   } catch (e){
-    if (!cancelled){ console.error(e); toast('שגיאה בזיהוי: ' + (e.message || e), 'err', 6000); }
-  } finally { ocrLog = null; bg.remove(); }
+    if (!cancelled && !e?.cancelled){ console.error(e); toast('שגיאה בזיהוי: ' + (e.message || e), 'err', 6000); }
+  } finally { ocrLog = null; bg.remove(); ocrIdle = setTimeout(killOcrWorker, 120000); }   // free the engine's memory when idle
   if (cancelled && !results.length) return;
+  if (DOCS[curDoc] !== target){ const t = DOCS.indexOf(target); if (t < 0) return; await showDoc(t); }
   const withWords = results.filter(r => r.words.length);
   if (!results.length){ toast('לא היו עמודים לזיהוי (כולם כבר מכילים טקסט)'); return; }
   if (addLayer && withWords.length){
@@ -3208,7 +3394,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -3261,29 +3447,36 @@ function pruneUnreachable(doc){
   for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref.tag)){ ctx.delete(ref); removed++; }
   return removed;
 }
-/** every reference to oldRef (bookmarks, links, structure tree…) now points to newRef */
-function replaceRefs(doc, oldRef, newRef){
+/** replaces references everywhere: map of ref tag -> new value (a ref, or PDFNull to cut the link) */
+function replaceRefsMap(doc, map){
+  if (!map.size) return;
+  const swap = v => v instanceof PDFLib.PDFRef && map.has(v.tag) ? map.get(v.tag) : null;
   const fix = o => {
-    if (o instanceof PDFLib.PDFDict){ for (const [k, v] of o.entries()) if (v instanceof PDFLib.PDFRef && v.tag === oldRef.tag) o.set(k, newRef); }
-    else if (o instanceof PDFLib.PDFArray){ for (let i = 0; i < o.size(); i++){ const v = o.get(i); if (v instanceof PDFLib.PDFRef && v.tag === oldRef.tag) o.set(i, newRef); } }
+    if (o instanceof PDFLib.PDFDict){ for (const [k, v] of o.entries()){ const n = swap(v); if (n) o.set(k, n); } }
+    else if (o instanceof PDFLib.PDFArray){ for (let i = 0; i < o.size(); i++){ const n = swap(o.get(i)); if (n) o.set(i, n); } }
   };
   const walk = (o, depth = 0) => { if (depth > 64 || !o || o instanceof PDFLib.PDFRef) return; fix(o); forEachChild(o, c => walk(c, depth + 1)); };
   for (const [, obj] of doc.context.enumerateIndirectObjects()) walk(obj);
 }
-/** form fields whose widgets are all on page i, with their values (used before the page is replaced) */
+function replaceRefs(doc, oldRef, newRef){ replaceRefsMap(doc, new Map([[oldRef.tag, newRef]])); }
+/** removes the form fields that live on page i. A field with widgets on other pages too keeps those,
+    but loses this page's widgets and its value, so nothing typed on this page stays in the file. */
 function removePageFields(doc, i){
   let form; try { form = doc.getForm(); } catch { return 0; }
   const page = doc.getPage(i), pageRef = page.ref;
   const annots = page.node.Annots(); const onPage = new Set();
   if (annots) for (let k = 0; k < annots.size(); k++){ const r = annots.get(k); if (r instanceof PDFLib.PDFRef) onPage.add(r.tag); }
+  const refOf = new Map();   // object -> its reference, built once (looking each one up is very slow on big forms)
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) refOf.set(obj, ref);
   let n = 0;
   for (const f of form.getFields()){
     const ws = f.acroField.getWidgets();
-    const refs = ws.map(w => doc.context.getObjectRef(w.dict)?.tag);
-    const here = ws.filter((w, k) => onPage.has(refs[k]) || w.P()?.tag === pageRef.tag).length;
-    if (!here) continue;
-    if (here === ws.length){ try { form.removeField(f); n++; continue; } catch {} }
-    // a field that also has widgets on other pages: keep it, but drop its value
+    const here = ws.filter(w => onPage.has(refOf.get(w.dict)?.tag) || w.P()?.tag === pageRef.tag);
+    if (!here.length) continue;
+    if (here.length === ws.length){ try { form.removeField(f); n++; continue; } catch {} }
+    const kids = f.acroField.dict.lookup(PDFLib.PDFName.of('Kids'));
+    if (kids instanceof PDFLib.PDFArray)
+      for (let k = kids.size() - 1; k >= 0; k--){ const kd = doc.context.lookup(kids.get(k)); if (here.some(w => w.dict === kd)) kids.remove(k); }
     try { f.acroField.dict.delete(PDFLib.PDFName.of('V')); } catch {}
   }
   return n;
@@ -3317,16 +3510,22 @@ function sanitizeDoc(doc, { metadata = true, attachments = true, scripts = true,
   }
   if (scripts){
     if (names instanceof PDFLib.PDFDict) names.delete(N('JavaScript'));
-    const oa = cat.lookup(N('OpenAction'));
-    if (oa instanceof PDFLib.PDFDict) cat.delete(N('OpenAction'));
-    cat.delete(N('AA'));
-    for (const p of doc.getPages()){
-      p.node.delete(N('AA'));
-      const an = p.node.Annots(); if (!an) continue;
-      for (let k = 0; k < an.size(); k++){ const a = an.lookup(k); if (!(a instanceof PDFLib.PDFDict)) continue;
-        a.delete(N('AA')); const act = a.lookup(N('A'));
-        if (act instanceof PDFLib.PDFDict && ['/JavaScript', '/Launch', '/SubmitForm', '/ImportData'].includes(act.get(N('S'))?.toString())) a.delete(N('A')); }
-    }
+    // every dictionary in the file: pages, annotations, form fields (also parents that are not on a page),
+    // bookmarks and action chains (/Next)
+    const BAD = ['/JavaScript', '/Launch', '/SubmitForm', '/ImportData'];
+    const bad = v => { const d = v instanceof PDFLib.PDFRef ? doc.context.lookup(v) : v; return d instanceof PDFLib.PDFDict && BAD.includes(d.get(N('S'))?.toString()); };
+    const clean = o => {
+      if (!(o instanceof PDFLib.PDFDict)) return;
+      o.delete(N('AA'));
+      for (const k of ['A', 'OpenAction', 'Next']){
+        const v = o.get(N(k)); if (!v) continue;
+        if (bad(v)) o.delete(N(k));
+        else if (k === 'Next'){ const arr = v instanceof PDFLib.PDFRef ? doc.context.lookup(v) : v;
+          if (arr instanceof PDFLib.PDFArray) for (let i = arr.size() - 1; i >= 0; i--) if (bad(arr.get(i))) arr.remove(i); }
+      }
+    };
+    const walk = (o, depth = 0) => { if (depth > 32 || !o || o instanceof PDFLib.PDFRef) return; clean(o); forEachChild(o, c => walk(c, depth + 1)); };
+    for (const [, obj] of doc.context.enumerateIndirectObjects()) walk(obj);
     const acro = cat.lookup(N('AcroForm')); if (acro instanceof PDFLib.PDFDict) acro.delete(N('XFA'));
     done.push('קוד JavaScript ופעולות אוטומטיות');
   }
@@ -3353,6 +3552,46 @@ async function sanitizeDialog(){
   let done = [];
   await byteOp('מסיר מידע מוסתר…', async doc => { done = sanitizeDoc(doc, { metadata: m.checked, attachments: at.checked, scripts: sc.checked, comments: cm.checked }); });
   toast('הוסרו: ' + (done.join(', ') || 'תוכן ישן שלא מוצג'));
+}
+
+/* ---------- encrypted PDFs ----------
+   pdf.js can open and show them, but pdf-lib (used for every change) cannot decrypt: changing such a file
+   would write a broken PDF. So changes are blocked, and an editable copy can be made from the page images. */
+const ENCRYPTED_MSG = 'המסמך מוצפן ומוגן מפני שינויים, ולכן אי אפשר לשמור בו שינויים. אפשר ליצור עותק לעריכה (מהתפריט: "יצירת עותק לעריכה").';
+function isEncryptedBytes(bytes){
+  // the trailer (or cross-reference stream dictionary) is never encrypted itself
+  const n = bytes.length, tail = bytes.subarray(Math.max(0, n - 1048576));
+  const txt = s => new TextDecoder('latin1').decode(s);
+  const re = /\/Encrypt\s*(\d+\s+\d+\s+R|<<)/;
+  return re.test(txt(tail)) || (n > 1048576 && re.test(txt(bytes.subarray(0, 1048576))));
+}
+async function loadEditable(bytes, what = 'המסמך'){
+  const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  if (doc.isEncrypted) throw Object.assign(new Error(what === 'המסמך' ? ENCRYPTED_MSG : `${what} מוצפן ומוגן, ואי אפשר לצרף אותו. פתח אותו וצור ממנו עותק לעריכה.`), { encrypted: true });
+  return doc;
+}
+/** a new, unencrypted copy built from the page images (text can be restored with OCR) */
+async function editableCopy(){
+  if (!S.pdf) return;
+  await busy('יוצר עותק לעריכה…', async () => {
+    const doc = await PDFLib.PDFDocument.create(), scale = 200 / 72;
+    for (let i = 0; i < S.vps.length; i++){
+      status(`יוצר עותק לעריכה… עמוד ${i + 1} מתוך ${S.vps.length}`);
+      const c = await renderToCanvas(i, scale, true);
+      const img = await doc.embedJpg(dataUrlBytes(c.toDataURL('image/jpeg', 0.9)));
+      c.width = c.height = 0;
+      const vp = S.vps[i];
+      doc.addPage([vp.width, vp.height]).drawImage(img, { x: 0, y: 0, width: vp.width, height: vp.height });
+    }
+    await openBytes(await doc.save(), baseName(S.fileName) + ' (עותק לעריכה).pdf');
+  });
+  toast('נוצר עותק לעריכה. כדי שהטקסט יהיה ניתן לחיפוש ולבחירה, הרץ זיהוי טקסט (OCR).', 'ok', 7000);
+}
+function encryptedNotice(){
+  modal('מסמך מוצפן', h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
+    'המסמך מוגן בהצפנה. אפשר לצפות בו, לחפש ולהדפיס, אבל אי אפשר לשמור בו שינויים בלי לפגוע בקובץ.',
+    h('div', { class: 'hint', style: { marginTop: '8px' } }, 'עותק לעריכה בנוי מתמונות העמודים: הוא נראה בדיוק אותו דבר וניתן לעריכה מלאה. כדי שהטקסט בו יהיה ניתן לחיפוש, אפשר להריץ עליו זיהוי טקסט (OCR).')),
+    [['יצירת עותק לעריכה', 'copy', 'primary'], ['צפייה בלבד', null]]).then(c => { if (c === 'copy') editableCopy(); });
 }
 
 </script>

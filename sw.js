@@ -1,10 +1,11 @@
 /* PDF Studio service worker: keeps the app available offline and updates it in the background. */
-const VERSION = '1.1.0-20261214171339';
+const VERSION = '1.2.0-20261215114033';
 const CACHE = 'pdf-studio-' + VERSION;
-const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
+const FILES = ['./index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // bypass the browser's HTTP cache: a new version must not be filled with the previous version's files
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pdf-studio-') && k !== CACHE).map(k => caches.delete(k))))
@@ -15,15 +16,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;   // fonts from the internet etc. go straight to the network
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const key = req.mode === 'navigate' ? './index.html' : req;
-    const hit = await cache.match(key, { ignoreSearch: true });
+    // pages we keep (privacy, licenses) open as themselves; any other address of the app opens the app
+    const hit = await cache.match(req, { ignoreSearch: true })
+      || (req.mode === 'navigate' && new URL(req.url).pathname.match(/\/(index\.html)?$/) ? await cache.match('./index.html') : null);
     if (hit) return hit;
     try {
       const res = await fetch(req);
       if (res.ok && req.mode !== 'navigate') cache.put(req, res.clone());
       return res;
     } catch (err) {
-      return (await cache.match('./index.html')) || Response.error();
+      return (req.mode === 'navigate' && await cache.match('./index.html')) || Response.error();
     }
   })());
 });
