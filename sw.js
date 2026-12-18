@@ -1,7 +1,7 @@
 /* PDF Studio service worker: keeps the app available offline and updates it in the background. */
-const VERSION = '1.2.0-20261215114033';
+const VERSION = '1.3.0-20261218110940';
 const CACHE = 'pdf-studio-' + VERSION;
-const FILES = ['./index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
+const FILES = ['./index.html', './manifest.webmanifest', './icons/icon-48.png', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
 
 self.addEventListener('install', e => {
   // bypass the browser's HTTP cache: a new version must not be filled with the previous version's files
