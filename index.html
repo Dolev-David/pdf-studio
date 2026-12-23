@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ahs5YtSBGZ0nVBroECAMkHFQNBHsmeCx4Kam8KTaOZA=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SEjkdl2ZdxjMaw5w00Z0OCYuFnC/ZNKVeW5+L6K+f+M=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PDF סטודיו</title>
@@ -1107,6 +1107,7 @@ const freshDoc = () => ({ fileName: null, fileHandle: null, bytes: null, pdf: nu
   zoom: 1, sel: null, undo: [], redo: [], dirty: false, savedLen: 0, curPage: 0, textCache: [], coverChoice: null, fontMap: new Map(), password: undefined, encrypted: false, fitMode: null, scroll: 0 });
 const anyDirty = () => DOCS.some((d, i) => i === curDoc ? S.dirty : d.dirty);
 function stashDoc(){
+  dropLive();   // the document kept for fast edits belongs to the tab being left (it is read again when needed)
   if (curDoc < 0 || !DOCS[curDoc]) return;
   const d = DOCS[curDoc];
   for (const k of DOC_KEYS) d[k] = S[k];
@@ -1173,7 +1174,7 @@ async function openBytesNow(bytes, name, handle){
 let loadGen = 0;
 /** (re)loads S.bytes into pdf.js. Pages are read in parallel batches; a load that was overtaken by a newer one
     closes its own document and leaves the screen alone. */
-async function reloadPdf(keepScroll){
+async function reloadPdf(keepScroll, changed = null){   // changed: only these pages differ (see byteOp)
   const gen = ++loadGen;
   const v = viewerEl();
   const ratio = keepScroll && v.scrollHeight ? v.scrollTop / v.scrollHeight : 0;
@@ -1191,10 +1192,14 @@ async function reloadPdf(keepScroll){
   if (stale()) return;
   try {
     const n = pdf.numPages, vps = new Array(n), widgets = Array.from({ length: n }, () => []);
+    // the other pages are the same as before: their sizes and form fields are kept, not read again
+    const only = changed && S.vps.length === n ? new Set(changed) : null;
+    if (only) for (let i = 0; i < n; i++) if (!only.has(i)){ vps[i] = S.vps[i]; widgets[i] = S.formWidgets[i] || []; }
     let hasFields = true; try { hasFields = !!(await pdf.getFieldObjects()); } catch {}
-    for (let s = 0; s < n; s += 32){
-      await Promise.all(Array.from({ length: Math.min(32, n - s) }, async (_, k) => {
-        const i = s + k;
+    const todo = only ? [...only] : Array.from({ length: n }, (_, i) => i);
+    for (let s = 0; s < todo.length; s += 32){
+      await Promise.all(Array.from({ length: Math.min(32, todo.length - s) }, async (_, k) => {
+        const i = todo[s + k];
         let page; try { page = await pdf.getPage(i + 1); } catch { return; }   // a damaged page should not stop the whole document
         vps[i] = page.getViewport({ scale: 1 });
         if (hasFields) try { widgets[i] = (await page.getAnnotations({ intent: 'display' })).filter(a => a.subtype === 'Widget' && a.fieldName && !a.hidden); } catch {}
@@ -1203,7 +1208,11 @@ async function reloadPdf(keepScroll){
     }
     const any = vps.find(Boolean) || new pdfjsLib.PageViewport({ viewBox: [0, 0, 595, 842], scale: 1, rotation: 0 });
     for (let i = 0; i < n; i++) if (!vps[i]) vps[i] = any;
-    S.pdf = pdf; S.vps = vps; S.formWidgets = widgets; S.textCache = [];
+    // pages that keep their size are drawn again in place: no rebuild, no jump, no flash of the other pages
+    const inPlace = only && S.pageEls.length === n && [...only].every(i => vps[i].width === S.vps[i]?.width && vps[i].height === S.vps[i]?.height);
+    S.pdf = pdf; S.vps = vps; S.formWidgets = widgets;
+    if (only) for (const i of only) S.textCache[i] = undefined; else S.textCache = [];
+    if (inPlace){ redrawPages(only); refreshSide(false, only); return; }
   } catch (e){ pdf.destroy().catch(() => {}); throw e; }
   S.curPage = clamp(S.curPage, 0, S.pdf.numPages - 1);
   $('#pgCount').textContent = S.pdf.numPages;
@@ -1211,6 +1220,14 @@ async function reloadPdf(keepScroll){
   buildPages();
   if (keepScroll) v.scrollTop = ratio * v.scrollHeight;
   refreshSide();
+}
+
+/** after a change to some pages only: those pages, and any page whose drawing was cut short by the reload, are drawn again */
+function redrawPages(changed){
+  S.pageEls.forEach((pe, i) => { if (changed.has(i) || (pe.rendered && !pe.done)) unrenderPage(pe); });
+  for (const i of changed) if (S.formWidgets[i]?.length) renderFormFields(i);
+  // observing again makes the observers report what is on screen now: those pages are drawn
+  for (const pe of S.pageEls){ pageObserver.observe(pe.el); pageReleaser.observe(pe.el); }
 }
 
 function buildPages(){
@@ -1245,7 +1262,7 @@ function buildPages(){
 let pageReleaser = null;
 function unrenderPage(pe){
   if (!pe || !pe.rendered) return;
-  pe.rendered = false; pe.gen = -1;
+  pe.rendered = pe.done = false; pe.gen = -1;
   try { pe.task?.cancel(); } catch {} try { pe.text?.cancel(); } catch {}
   pe.task = pe.text = null;
   const c = pe.el.querySelector('canvas'); if (c){ c.width = 0; c.height = 0; }
@@ -1253,7 +1270,7 @@ function unrenderPage(pe){
 }
 async function renderPage(i){
   const pe = S.pageEls[i]; if (!pe || pe.rendered) return;
-  pe.rendered = true; const gen = S.renderGen, mine = pe.gen = Math.random();
+  pe.rendered = true; pe.done = false; const gen = S.renderGen, mine = pe.gen = Math.random();
   const live = () => gen === S.renderGen && pe.gen === mine;
   let page; try { page = await S.pdf.getPage(i + 1); } catch { pe.rendered = false; return; }   // may be tried again when it scrolls into view
   if (!live()) return;
@@ -1278,6 +1295,7 @@ async function renderPage(i){
   try { pe.text = new pdfjsLib.TextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport: vp }); await pe.text.render(); }
   catch (e){ if (e?.name !== 'AbortException') console.warn(e); }
   pe.text = null;
+  if (live()) pe.done = true;   // drawn completely for the current document
 }
 
 function setZoom(z, onlyIfChanged = false){   // onlyIfChanged: a resize that leaves the size as it is redraws nothing
@@ -1858,7 +1876,7 @@ async function onClickEditText(e){
       removed = await byteOp('עורך את הטקסט…', doc => {
         const r = removeTextInRect(doc, i, rect);
         return r.visible && !r.unsupported ? undefined : BYTEOP_SKIP;   // nothing visible to remove: it is part of an image
-      }).catch(() => false);
+      }, { pages: [i] }).catch(() => false);
     }
     let cover = null;
     if (!removed){
@@ -2397,14 +2415,16 @@ async function printDoc(){
 /* ---------- document & page operations (they change the base PDF; all undoable) ---------- */
 let byteOpRunning = false;
 const BYTEOP_SKIP = Symbol('skip');
-async function byteOp(label, fn, { flattenPages = null } = {}){
+/** pages: the pages whose content the change touches (same pages, same sizes); only they are read and drawn again.
+    [] = no page (document properties); null = unknown: everything is reloaded */
+async function byteOp(label, fn, { flattenPages = null, pages = null } = {}){
   if (byteOpRunning){ toast('רגע, הפעולה הקודמת עדיין מתבצעת…'); return false; }
   commitEditing();
   byteOpRunning = true;
-  try { return (await withDoc(() => byteOpNow(label, fn, flattenPages))) === true; }   // true = the change was made
+  try { return (await withDoc(() => byteOpNow(label, fn, flattenPages, pages))) === true; }   // true = the change was made
   finally { byteOpRunning = false; }
 }
-async function byteOpNow(label, fn, flattenPages){
+async function byteOpNow(label, fn, flattenPages, pages){
   return busy(label, async () => {
     const prev = stateCopy();
     try {
@@ -2414,20 +2434,27 @@ async function byteOpNow(label, fn, flattenPages){
         bytes = await buildPdf({ only: a => flattenPages.includes(a.page) && a.type !== 'redact', forms: false });
         S.annots = S.annots.filter(a => !flattenPages.includes(a.page) || a.type === 'redact');
       }
-      const doc = await loadLibDoc(bytes);
-      const remap = await fn(doc);
-      if (remap === BYTEOP_SKIP) return false;   // nothing to change after all
-      pruneUnreachable(doc);   // removed pages and replaced content must not stay hidden in the file
-      const out = await doc.save({ updateFieldAppearances: false });
+      if (bytes !== S.bytes) pages = null;   // edits were written into pages first: those pages changed too
+      const doc = await liveDoc(bytes);   // kept from the previous edit when possible (see 16-livedoc.js)
+      let remap; try { remap = await fn(doc); } catch (e){ dropLive(); throw e; }
+      if (remap === BYTEOP_SKIP){ dropLive(); return false; }   // nothing to change after all (the document may be half changed)
+      // only the changed objects are added; a file that is saved or exported is always written whole and cleaned
+      let out = null; try { out = await appendUpdate(doc, bytes); } catch (e){ console.warn(e); }
+      if (!out){
+        dropLive();
+        pruneUnreachable(doc);   // removed pages and replaced content must not stay hidden in the file
+        out = await doc.save({ updateFieldAppearances: false });
+      }
       S.bytes = out;
       if (typeof remap === 'function') S.annots = S.annots.map(a => ({ ...a, page: remap(a.page) })).filter(a => a.page >= 0);
       S.sel = null;
-      await reloadPdf(true);
+      await reloadPdf(true, typeof remap === 'function' ? null : pages);
       // only a change that loaded fine becomes an undo step
       if (S.undo.length < S.savedLen) S.savedLen = -1; S.undo.push(prev); trimUndo(); S.redo = []; S.dirty = true;
       updateQuick(); renderProps();
       return true;
     } catch (e){
+      dropLive();
       Object.assign(S, prev);
       if (!S.pdf) try { await reloadPdf(true); } catch {}   // show the previous version again
       throw e;
@@ -2604,7 +2631,7 @@ function setDocProps(p){
     doc.setTitle(p.title || ''); doc.setAuthor(p.author || ''); doc.setSubject(p.subject || '');
     doc.setKeywords((p.keywords || '').split(/[,،]/).map(s => s.trim()).filter(Boolean));
     doc.setCreator('PDF סטודיו'); doc.setModificationDate(new Date());
-  });
+  }, { pages: [] });
 }
 
 /** True redaction: affected pages are re-rendered as images with the marked areas burned in black,
@@ -3211,6 +3238,7 @@ async function closeDoc(i = curDoc){
   renderDocTabs();
 }
 function resetEmpty(){
+  dropLive();
   Object.assign(S, { pdf: null, bytes: null, fileName: null, fileHandle: null, annots: [], formValues: {}, undo: [], redo: [], sel: null, dirty: false, savedLen: 0, vps: [], curPage: 0 });
   if (S.pageEls) S.pageEls = [];
   $('#pages').innerHTML = ''; $('#welcome').hidden = false; document.title = 'PDF סטודיו';
@@ -3233,10 +3261,18 @@ function renderSideTabs(){
   $('#spTitle').textContent = SIDE[sideTab][0];
 }
 let thumbObserver = null;
-function refreshSide(force = false){
+function refreshSide(force = false, changed = null){   // changed: only these pages differ (their thumbnails are drawn again)
   const body = $('#sideBody');
   if (!S.pdf) thumbObserver?.disconnect();
   if (sideTab === 'thumbs'){
+    const shown = body.dataset.kind === 'thumbs' ? body.querySelectorAll('.thumb') : [];
+    if (changed && !force && shown.length === S.vps.length){
+      body.dataset.bytesId = bytesId(S.bytes);
+      for (const i of changed){ const tc = shown[i]?.querySelector('.tc'); if (!tc?.firstChild) continue;   // not drawn yet: it will be, from the new version
+        renderToCanvas(i, 150 / S.vps[i].width * 1.5, true).then(c => { c.style.width = '150px'; tc.replaceChildren(c); }, () => {}); }
+      for (const t of shown) if (!t.querySelector('.tc').firstChild) thumbObserver?.observe(t);   // the reload stopped the observer
+      return;
+    }
     if (!force && body.dataset.kind === 'thumbs' && body.dataset.bytesId === String(bytesId(S.bytes))) return;
     body.dataset.kind = 'thumbs'; body.dataset.bytesId = bytesId(S.bytes);
     body.innerHTML = '';
@@ -3765,7 +3801,7 @@ async function runOcr({ pages, langs, skipText, addLayer }){
     layered = await byteOp('מוסיף שכבת טקסט…', async doc => {
       const font = (await fontGetter(doc)('Alef', 400)).primary;
       for (const r of withWords){ const page = doc.getPage(r.page); for (const w of r.words) drawInvisibleWord(page, S.vps[r.page], font, w.text, w); }
-    });
+    }, { pages: withWords.map(r => r.page) });
   }
   showOcrResults(results, layered);
 }
@@ -3841,7 +3877,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -4403,6 +4439,117 @@ function viewBoxToPdf(i, box, pad = 0.5){
   const pts = [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]].map(([x, y]) => vp.convertToPdfPoint(x, y));
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   return { x1: Math.min(...xs) - pad, y1: Math.min(...ys) - pad, x2: Math.max(...xs) + pad, y2: Math.max(...ys) + pad };
+}
+
+;
+/* ---------- fast edits on big files ----------
+   Two costs used to repeat on every edit (edit text, rotate, watermark…): reading the whole file into pdf-lib,
+   and writing the whole file out again. Now:
+   - the parsed document stays in memory between edits ("live"), as long as nothing else replaced the file;
+   - an edit is written as an incremental update: only the objects that changed are added at the end of the file.
+   The earlier versions of those objects stay in the working copy. That copy never leaves the app as it is:
+   saving, printing and every export go through buildPdf, which writes the whole file anew and drops everything
+   that is no longer used (pruneUnreachable). So the text you replaced is not in any file you save. */
+
+let liveState = null;   // { bytes, doc, prints, maxObj }
+const fromUpdate = new WeakSet();   // working copies that carry earlier versions of objects
+
+/** a fingerprint of each object, to find the ones an edit changed */
+function objPrint(o){
+  if (o instanceof PDFLib.PDFRawStream) return { d: o.dict.toString(), c: o.contents };
+  if (o instanceof PDFLib.PDFStream){   // made by pdf-lib (drawing, OCR text layer): compared by what it contains
+    const u = o.getUnencodedContents?.(); if (!u) return null;   // unknown kind: always written
+    let h = 2166136261; for (let k = 0; k < u.length; k++) h = Math.imul(h ^ u[k], 16777619);
+    return 'U' + u.length + ':' + (h >>> 0) + o.dict.toString();
+  }
+  return o.toString();
+}
+const samePrint = (a, b) => a != null && b != null && (typeof a === 'string' ? a === b : typeof b === 'object' && a.d === b.d && a.c === b.c);
+
+/** the highest object number used anywhere in the file: pdf-lib does not keep the object streams and
+    cross-reference streams it unpacked, and a new object must not reuse one of their numbers */
+function maxObjectNumber(bytes, doc){
+  let max = doc.context.largestObjectNumber;
+  const b = bytes, n = b.length, ws = c => c === 32 || c === 10 || c === 13 || c === 9 || c === 12 || c === 0, dig = c => c >= 48 && c <= 57;
+  const numBefore = k => { let e = k; while (e > 0 && ws(b[e - 1])) e--; let s = e; while (s > 0 && dig(b[s - 1])) s--; return s < e ? [+latin(b, s, e), s] : null; };
+  for (let k = 1; k + 2 < n; k++){
+    if (b[k] === 111 && b[k + 1] === 98 && b[k + 2] === 106 && ws(b[k - 1])){   // "N G obj"
+      const g = numBefore(k); if (!g) continue; const o = numBefore(g[1]); if (o) max = Math.max(max, o[0]);
+    } else if (b[k] === 47 && b[k + 1] === 83 && b[k + 2] === 105 && b[k + 3] === 122 && b[k + 4] === 101){   // "/Size N"
+      let s = k + 5; while (s < n && ws(b[s])) s++; let e = s; while (e < n && dig(b[e])) e++; if (e > s) max = Math.max(max, +latin(b, s, e) - 1);
+    }
+  }
+  return max;
+}
+
+/** the parsed document for these bytes: the one kept from the previous edit, or a fresh one */
+async function liveDoc(bytes){
+  if (liveState && liveState.bytes === bytes){
+    // pdf-lib keeps the page list and the form between calls, and removePage does not refresh them: read them again
+    const d = liveState.doc; d.pageCache?.invalidate(); d.formCache?.invalidate(); d.pageCount = undefined;
+    return d;
+  }
+  liveState = null;
+  const doc = await loadLibDoc(bytes);
+  if (doc.context.trailerInfo.Encrypt) return doc;   // encrypted files are always written whole
+  const prints = new Map();
+  for (const [ref, o] of doc.context.enumerateIndirectObjects()) prints.set(ref.tag, objPrint(o));
+  const maxObj = maxObjectNumber(bytes, doc);
+  doc.context.largestObjectNumber = maxObj;
+  liveState = { bytes, doc, prints, maxObj };
+  return doc;
+}
+function dropLive(){ liveState = null; }
+
+/** where the last cross-reference section of the file starts, or -1 */
+function lastStartXref(bytes){
+  const tail = latin(bytes, Math.max(0, bytes.length - 2048), bytes.length);
+  const m = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(tail) || [...tail.matchAll(/startxref\s+(\d+)/g)].pop();
+  return m ? +m[1] : -1;
+}
+
+/** the edit as an incremental update appended to `base`; null when it has to be written whole */
+async function appendUpdate(doc, base){
+  if (!liveState || liveState.doc !== doc || liveState.bytes !== base) return null;
+  await doc.flush();   // fonts and images pdf-lib embeds lazily are written into the document now
+  const prev = lastStartXref(base); if (prev < 0) return null;
+  const ctx = doc.context, changed = [], prints = new Map();
+  for (const [ref, o] of ctx.enumerateIndirectObjects()){
+    const p = objPrint(o); prints.set(ref.tag, p);
+    if (!samePrint(liveState.prints.get(ref.tag), p)) changed.push([ref, o]);
+  }
+  for (const tag of liveState.prints.keys()) if (!prints.has(tag)) prints.set(tag, liveState.prints.get(tag));   // removed objects: left where they are, no longer used
+  if (!changed.length) return base;
+  const enc = new TextEncoder(), parts = []; let size = 0;
+  const put = b => { parts.push(b); size += b.length; };
+  put(enc.encode('\n'));
+  const offsets = [];
+  for (const [ref, o] of changed.sort((a, b) => a[0].objectNumber - b[0].objectNumber)){
+    offsets.push([ref, base.length + size]);
+    put(enc.encode(`${ref.objectNumber} ${ref.generationNumber} obj\n`));
+    const buf = new Uint8Array(o.sizeInBytes()); o.copyBytesInto(buf, 0); put(buf);
+    put(enc.encode('\nendobj\n'));
+  }
+  // cross-reference table: one subsection per run of consecutive object numbers
+  const xrefAt = base.length + size; let x = 'xref\n';
+  for (let k = 0; k < offsets.length;){
+    let e = k; while (e + 1 < offsets.length && offsets[e + 1][0].objectNumber === offsets[e][0].objectNumber + 1) e++;
+    x += `${offsets[k][0].objectNumber} ${e - k + 1}\n`;
+    for (let j = k; j <= e; j++) x += `${String(offsets[j][1]).padStart(10, '0')} ${String(offsets[j][0].generationNumber).padStart(5, '0')} n\r\n`;
+    k = e + 1;
+  }
+  const ti = ctx.trailerInfo, maxObj = Math.max(liveState.maxObj, ctx.largestObjectNumber);
+  let trailer = `/Size ${maxObj + 1} /Prev ${prev}`;
+  if (ti.Root) trailer += ` /Root ${ti.Root}`;
+  if (ti.Info) trailer += ` /Info ${ti.Info}`;
+  if (ti.ID) trailer += ` /ID ${ti.ID}`;
+  x += `trailer\n<< ${trailer} >>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  put(enc.encode(x));
+  const out = new Uint8Array(base.length + size); out.set(base, 0); let o = base.length;
+  for (const p of parts){ out.set(p, o); o += p.length; }
+  liveState = { bytes: out, doc, prints, maxObj };
+  fromUpdate.add(out);
+  return out;
 }
 
 </script>
