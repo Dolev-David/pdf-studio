@@ -1,19 +1,33 @@
 /* PDF Studio service worker: keeps the app available offline and updates it in the background. */
-const VERSION = '1.3.0-20261218110940';
+const VERSION = '1.4.0-20261223104508';
 const CACHE = 'pdf-studio-' + VERSION;
 const FILES = ['./index.html', './manifest.webmanifest', './icons/icon-48.png', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
+// the OCR engine is downloaded on first use; its folder is named by its content, so it is kept across app updates
+const OCR_CACHE = 'pdf-studio-ocr';
 
 self.addEventListener('install', e => {
   // bypass the browser's HTTP cache: a new version must not be filled with the previous version's files
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pdf-studio-') && k !== CACHE).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pdf-studio-') && k !== CACHE && k !== OCR_CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;   // fonts from the internet etc. go straight to the network
+  if (/\/ocr\/[0-9a-f]+\//.test(new URL(req.url).pathname)) return e.respondWith((async () => {
+    const oc = await caches.open(OCR_CACHE);
+    const hit = await oc.match(req, { ignoreSearch: true }); if (hit) return hit;
+    const res = await fetch(req);
+    if (res.ok) e.waitUntil((async () => {   // stored in the background, so the page sees the download progress
+      await oc.put(req, res.clone());
+      // older engine versions are no longer needed
+      const dir = new URL(req.url).pathname.replace(/[^/]+$/, '');
+      for (const k of await oc.keys()) if (!new URL(k.url).pathname.startsWith(dir)) oc.delete(k);
+    })());
+    return res;
+  })());
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // pages we keep (privacy, licenses) open as themselves; any other address of the app opens the app
