@@ -2,9 +2,9 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BaDZzyiBZMXyKYh8AyE+ndzpLkLVH1+pc/tMYYaBQ1I=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qKOCb46zC2td6Wg9rafRS2e2kBMS3hm7tvk+29bss34=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PDF סטודיו</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-48.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#1b1b1b">
 <style>
@@ -380,12 +380,83 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.ff:focus-visibl
   .sw{min-width:32px;min-height:32px}
 }
 
+/* touch screens feel like an app: no double-tap delay, no grey flash, the chrome is not selected as text */
+@media (pointer:coarse){
+  button,select,input,.docTab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  #topbar,#navbar,#rail,#qbar,#pageacts,#toolpanel,.flyout{-webkit-user-select:none;user-select:none}
+  #viewer{touch-action:pan-x pan-y}   /* two fingers zoom the document itself (initPinch), not the whole screen */
+}
+
 /* small screens: everything fits, nothing is cut off */
 .modal{min-width:min(380px,94vw)}
 @media (max-width:760px){
-  #pages{padding:16px 10px 40px}
+  :root{--railH:calc(54px + env(safe-area-inset-bottom))}
+  html,body{height:100dvh}
+  body{grid-template-rows:calc(44px + env(safe-area-inset-top)) 44px minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  #topbar,#navbar,#main,#docTabs{min-width:0}
+  #pages{padding:12px 10px 90px}
   #findBox{display:none}
   .modal .mb{overflow:auto}
+  /* top bar: icons only, the open document gets the room */
+  #topbar{gap:2px;padding:env(safe-area-inset-top) 4px 0}
+  #btnMenu .lbl,#btnHelp{display:none}
+  .tb-new{font-size:0;padding:0;width:34px;justify-content:center;margin-inline-start:2px;height:32px}
+  .tb-new span{font-size:20px}
+  .brand{font-size:0;gap:0;margin-inline-end:4px}
+  .brand .logo{display:none}
+  .brand .by{border:0;margin:0;padding:0}
+  .brand .by img{height:20px}
+  #docTabs{flex:1 1 auto}
+  .docTab{min-width:0;max-width:none;flex:1 1 0}
+  #docTabs:not([hidden]) ~ .spacer{display:none}
+  /* tab row: the tabs scroll sideways; undo, redo and Save stay in view (Open, Save as and Print are in the menu) */
+  #navbar{padding:0 4px;gap:2px}
+  #navTabs{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  #navTabs::-webkit-scrollbar{display:none}
+  #navTabs button{padding:0 9px;white-space:nowrap;flex:none;font-size:14px}
+  #navbar > .spacer{display:none}
+  #quick button{width:34px}
+  #quick .sep,#quick button:not(#qUndo):not(#qRedo){display:none}
+  .pill{height:32px;padding:0 14px;margin-inline-start:2px}
+  /* one column: the document, and a page/zoom bar at the bottom */
+  #main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #stage{grid-column:1;grid-row:1}
+  #rail{grid-column:1;grid-row:2;width:auto;height:var(--railH);flex-direction:row;justify-content:space-between;gap:4px;padding:0 6px env(safe-area-inset-bottom);border-inline-start:0;border-top:1px solid #1a1a1a;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  #rail::-webkit-scrollbar{display:none}
+  #rail .spacer{display:none}
+  #railTop,#railBottom{flex-direction:row;gap:2px}
+  #rail button{width:42px;height:42px}
+  #rail #pgPrev,#rail #pgNext,#rail #zIn,#rail #zOut{display:none}   /* scrolling and pinching do the same */
+  .pgbox{flex-direction:row;margin:0;gap:4px}
+  #pgCount{white-space:nowrap}
+  #pgCount::before{content:'/ '}
+  .rsep{width:1px;height:26px;margin:0 4px}
+  #zSel{width:56px;font-size:13px}
+  /* tool panel: a sheet from the bottom, over the document */
+  #toolpanel{position:fixed;inset-inline:0;bottom:var(--railH);z-index:40;width:auto;max-height:60vh;border-radius:16px 16px 0 0;border:1px solid #474747;border-bottom:0;box-shadow:0 -12px 36px rgba(0,0,0,.55)}
+  #toolpanel::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:#666;margin:8px auto 0;flex:none}
+  #tpHead{padding:8px 16px 6px}
+  #tpFoot{display:none}
+  /* side panel (pages, comments, bookmarks…): the whole screen */
+  #sidepanel{position:fixed;top:calc(88px + env(safe-area-inset-top));inset-inline:0;bottom:var(--railH);z-index:45;width:auto;border:0}
+  /* quick tools: one row along the bottom of the document */
+  #qbar{top:auto;bottom:10px;inset-inline-start:50%;transform:translateX(50%);flex-direction:row;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none}
+  #qbar .grip{display:none}
+  #pageacts{top:10px;inset-inline-end:8px}
+  #pageacts button{width:38px;height:38px}
+  /* welcome */
+  .drop{padding:26px 18px;margin:0 14px;max-width:none;align-self:stretch}
+  .drop .big{font-size:19px}
+  .drop .row{flex-direction:column;align-self:stretch}
+  .drop .row button{padding:12px;font-size:15px}
+  /* menus and dialogs: big rows; dialogs come up from the bottom, full width */
+  .flyout .k{display:none}
+  .flyout button{padding:11px 12px;font-size:15px}
+  .modal-bg{align-items:flex-end}
+  .modal{min-width:0;width:100%;max-width:100%;border-radius:16px 16px 0 0;max-height:88dvh;padding-bottom:env(safe-area-inset-bottom)}
+  .modal .mf button{flex:1;padding:11px}
+  #toasts{bottom:calc(var(--railH) + 12px);width:calc(100% - 24px)}
+  #organizer{inset:calc(88px + env(safe-area-inset-top)) 0 0 0}
 }
 
 </style>
@@ -544,6 +615,7 @@ function s(tag, attrs, ...kids){
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const isPhone = () => matchMedia('(max-width: 760px)').matches;   // same width as the phone layout in styles.css
 /** deep copy of plain data; strings (e.g. images as data URLs) are shared, not copied */
 const clone = o => Array.isArray(o) ? o.map(clone)
   : o && typeof o === 'object' && Object.getPrototypeOf(o) === Object.prototype ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, clone(v)])) : o;
@@ -1206,8 +1278,9 @@ function setZoom(z){
   const v = viewerEl();
   const vp = S.vps[S.curPage] || S.vps[0];
   let zoom = z;
-  if (z === 'fitw') zoom = Math.min(v.clientWidth - 200, 1100) / vp.width;
-  else if (z === 'fitp') zoom = Math.min((v.clientWidth - 200) / vp.width, (v.clientHeight - 64) / vp.height);
+  const side = isPhone() ? 20 : 200;   // on a phone the page uses the whole width
+  if (z === 'fitw') zoom = Math.min(v.clientWidth - side, 1100) / vp.width;
+  else if (z === 'fitp') zoom = Math.min((v.clientWidth - side) / vp.width, (v.clientHeight - 64) / vp.height);
   zoom = clamp(+zoom || 1, 0.1, 6);
   const cur = S.curPage;
   commitEditing();
@@ -1503,6 +1576,38 @@ function initPointer(){
   document.addEventListener('pointerup', onTextMarkupUp);
   v.addEventListener('scroll', () => { trackCurrentPage(); closeNotePopup(); }, { passive: true });
   v.addEventListener('wheel', e => { if (e.ctrlKey){ e.preventDefault(); zoomStep(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
+  initPinch();
+}
+
+/* touch: two fingers zoom the document. While the fingers move the pages are only scaled;
+   when they lift, the pages are drawn again at the new size, with the point under the fingers kept in place. */
+function initPinch(){
+  const v = viewerEl(); let p = null;
+  const mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+  v.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2 || !S.pdf || !['select', 'hand'].includes(S.tool)) return;   // other tools draw with the finger
+    const pg = $('#pages'), r = pg.getBoundingClientRect(), m = mid(e.touches);
+    p = { d: dist(e.touches), z: S.zoom, k: 1, ox: m.x - r.left, oy: m.y - r.top, m };
+    pg.style.transformOrigin = p.ox + 'px ' + p.oy + 'px';
+  }, { passive: true });
+  v.addEventListener('touchmove', e => {
+    if (!p || e.touches.length !== 2) return;
+    e.preventDefault();
+    p.k = clamp(dist(e.touches) / p.d, 0.1 / p.z, 6 / p.z);
+    $('#pages').style.transform = 'scale(' + p.k + ')';
+  }, { passive: false });
+  const end = e => {
+    if (!p || e.touches.length >= 2) return;
+    const q = p; p = null;
+    const pg = $('#pages'); pg.style.transform = ''; pg.style.transformOrigin = '';
+    if (Math.abs(q.k - 1) < 0.03) return;
+    setZoom(q.z * q.k);
+    const r = pg.getBoundingClientRect(), k = S.zoom / q.z;
+    v.scrollLeft += r.left + q.ox * k - q.m.x;
+    v.scrollTop += r.top + q.oy * k - q.m.y;
+  };
+  v.addEventListener('touchend', end); v.addEventListener('touchcancel', end);
 }
 
 function onPointerDown(e){
@@ -2847,10 +2952,11 @@ const CATS = [
 ];
 const NAV = [['home', 'כל הכלים'], ['edit', 'עריכה'], ['comment', 'הערות'], ['convert', 'המרה'], ['sign', 'חתימה']];
 const catById = id => CATS.find(c => c.id === id);
-let tpView = 'home', tpOpen = !matchMedia('(max-width: 760px)').matches,   // on a phone the document gets the screen first
+let tpView = 'home', tpOpen = !isPhone(),   // on a phone the document gets the screen first
     tpMore = false;
 
 function runItem([kind, id, , , fn]){
+  if (isPhone() && tpOpen){ tpOpen = false; renderToolPanel(); }   // on a phone the sheet covers the page: it goes away once a tool is picked
   if (kind === 'tool') return needDoc(() => setTool(S.tool === id && id !== 'select' ? 'select' : id))();
   return fn();
 }
@@ -2865,7 +2971,7 @@ function renderNav(){
 const refit = () => { if (S.pdf && S.fitMode) setZoom(S.fitMode); };
 let tpWasOpen = true;
 function renderToolPanel(){
-  if (tpWasOpen !== tpOpen){ tpWasOpen = tpOpen; setTimeout(refit, 0); }
+  if (tpWasOpen !== tpOpen){ tpWasOpen = tpOpen; if (!isPhone()) setTimeout(refit, 0); }   // on a phone the sheet floats over the page: its size does not change
   const tp = $('#toolpanel'); tp.hidden = !tpOpen; renderNav();
   if (!tpOpen) return;
   const head = $('#tpHead'), body = $('#tpBody'); head.innerHTML = ''; body.innerHTML = '';
@@ -3075,7 +3181,7 @@ let sideTab = 'thumbs', sideOpen = false;
 function showSide(t, open = null){
   if (open === null) open = !(sideOpen && sideTab === t);
   const was = sideOpen; sideTab = t; sideOpen = open; renderSideTabs(); if (open) refreshSide(true);
-  if (was !== open) refit();
+  if (was !== open && !isPhone()) refit();   // on a phone the panel covers the page instead of narrowing it
 }
 function renderSideTabs(){
   const rt = $('#railTop'); rt.innerHTML = '';
@@ -3390,7 +3496,8 @@ function initUI(){
   $('#zIn').onclick = () => zoomStep(1);
   $('#zOut').onclick = () => zoomStep(-1);
   $('#zSel').onchange = e => setZoom(e.target.value);
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(refit, 200); });
+  // a phone's address bar hiding while you scroll changes only the height: fit-to-width then stays as it is
+  let rt, lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW && S.fitMode !== 'fitp') return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(refit, 200); });
 
   // drag & drop anywhere in the window: PDF -> open or append, image -> insert on the page (or a new PDF)
   const v = viewerEl(); let dragDepth = 0;
@@ -3684,7 +3791,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],

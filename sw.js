@@ -1,5 +1,5 @@
 /* PDF Studio service worker: keeps the app available offline and updates it in the background. */
-const VERSION = '1.4.0-20261223104508';
+const VERSION = '1.5.0-20261223123713';
 const CACHE = 'pdf-studio-' + VERSION;
 const FILES = ['./index.html', './manifest.webmanifest', './icons/icon-48.png', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
 // the OCR engine is downloaded on first use; its folder is named by its content, so it is kept across app updates
