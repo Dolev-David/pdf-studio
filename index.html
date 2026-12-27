@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Of4DaTHh0phsuVV5B+QceQe6N8DN7vnlvt6V3J35Gqg=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vGft4NUhCeQz/WpAZbIiaxxPkcqRzvfL2RWDK9VCmE8=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PDF סטודיו</title>
@@ -476,6 +476,28 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.ff:focus-visibl
   #organizer{inset:calc(88px + env(safe-area-inset-top)) 0 0 0}
 }
 
+/* choice rows, file size result, scanning */
+.pickrow{display:flex;gap:10px;align-items:flex-start}
+.pickrow input{margin-top:5px;flex:none}
+.sizes{font-size:17px}
+.sizes b{color:#7cc4ff}
+.scan{display:flex;gap:16px;align-items:flex-start;justify-content:center}
+.scanview{position:relative;flex:none;aspect-ratio:var(--ar);width:min(calc(54dvh * var(--ar)),52vw,560px);margin:10px;touch-action:none;user-select:none}
+.scanview canvas,.scanview svg{position:absolute;inset:0;width:100%;height:100%}
+.scanview svg{overflow:visible}
+.scanview polygon{fill:rgba(47,155,255,.16);stroke:#2f9bff;stroke-width:2.5px;vector-effect:non-scaling-stroke}
+.scandot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:grab;touch-action:none}
+.scandot::before{content:"";position:absolute;inset:11px;border-radius:50%;background:#2f9bff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.6)}
+.scanside{display:flex;flex-direction:column;gap:12px;width:170px}
+.scanthumb canvas{display:block;max-width:100%;max-height:220px;border-radius:3px;box-shadow:0 0 0 1px #555}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){
+  .scan{flex-direction:column;align-items:center;gap:8px}
+  .scanview{width:min(calc(40dvh * var(--ar)),calc(100vw - 76px))}
+  .scanside{flex-direction:row;width:100%;align-items:center}
+  .scanside>div:last-child{flex:1}
+  .scanthumb canvas{max-height:96px;max-width:96px}
+}
+
 </style>
 </head>
 <body>
@@ -684,9 +706,9 @@ function download(bytes, name, mime = 'application/pdf'){
   const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function pickFiles(accept, multiple = false){
+function pickFiles(accept, multiple = false, capture = null){   // capture: a phone opens its camera
   return new Promise(res => {
-    const i = h('input', { type: 'file', accept, multiple, style: { display: 'none' } });
+    const i = h('input', { type: 'file', accept, multiple, capture, style: { display: 'none' } });
     let done = false;
     const finish = files => { if (done) return; done = true; i.remove(); removeEventListener('focus', onFocus); res(files); };
     i.onchange = () => finish(Array.from(i.files || []));
@@ -1201,10 +1223,10 @@ const viewerEl = () => $('#viewer');
    S always holds the document on screen. The others wait in DOCS with their own
    pages, edits, undo history, zoom and scroll position. */
 const DOC_KEYS = ['fileName', 'fileHandle', 'bytes', 'pdf', 'vps', 'annots', 'formWidgets', 'formValues', 'zoom', 'sel',
-  'undo', 'redo', 'dirty', 'curPage', 'textCache', 'coverChoice', 'fontMap', 'password', 'encrypted', 'fitMode', 'savedLen'];
+  'undo', 'redo', 'dirty', 'curPage', 'textCache', 'coverChoice', 'fontMap', 'password', 'encrypted', 'protect', 'fitMode', 'savedLen'];
 const DOCS = []; let curDoc = -1;
 const freshDoc = () => ({ fileName: null, fileHandle: null, bytes: null, pdf: null, vps: [], annots: [], formWidgets: [], formValues: {},
-  zoom: 1, sel: null, undo: [], redo: [], dirty: false, savedLen: 0, curPage: 0, textCache: [], coverChoice: null, fontMap: new Map(), password: undefined, encrypted: false, fitMode: null, scroll: 0 });
+  zoom: 1, sel: null, undo: [], redo: [], dirty: false, savedLen: 0, curPage: 0, textCache: [], coverChoice: null, fontMap: new Map(), password: undefined, encrypted: false, protect: undefined, fitMode: null, scroll: 0 });
 const anyDirty = () => DOCS.some((d, i) => i === curDoc ? S.dirty : d.dirty);
 function stashDoc(){
   dropLive();   // the document kept for fast edits belongs to the tab being left (it is read again when needed)
@@ -1268,6 +1290,10 @@ async function openBytesNow(bytes, name, handle){
   setZoom('fitw');
   updateQuick(); renderProps();
   S.encrypted = await isReallyEncrypted(bytes);
+  if (S.encrypted && S.password){   // protected here with a password: opened for editing, and saved with the same password
+    const plain = await unlockBytes(bytes, S.password).catch(e => { console.warn('unlock', e); return null; });
+    if (plain){ S.bytes = plain; S.protect = S.password; S.password = undefined; S.encrypted = false; await reloadPdf(true); }
+  }
   if (S.encrypted) encryptedNotice();
   else if (isSignedBytes(bytes)) toast('המסמך חתום דיגיטלית. כל שינוי ושמירה יבטלו את תוקף החתימה הדיגיטלית (התוכן עצמו יישמר).', 'err', 9000);
 }
@@ -2609,9 +2635,9 @@ async function finalBytes(){
 
 async function saveDoc(saveAs = false){
   if (!S.pdf || docLocked()) return;
-  await withDoc(() => busy('שומר…', async () => {
+  return withDoc(() => busy('שומר…', async () => {
     buildPdf.state = null;
-    const bytes = await finalBytes(), saved = buildPdf.state;   // null: an encrypted file saved as it is
+    const bytes = await protectedOut(await finalBytes()), saved = buildPdf.state;   // null: an encrypted file saved as it is
     let handle = saveAs ? null : S.fileHandle;
     if (!handle && 'showSaveFilePicker' in window){
       try {
@@ -2634,6 +2660,7 @@ async function saveDoc(saveAs = false){
     document.title = S.fileName + ' · PDF סטודיו';
     updateQuick(); renderProps(); docIdle().then(recoveryNow);
     toast(downloaded ? `המסמך הורד לתיקיית ההורדות: ${withPdfExt(S.fileName)}` : 'המסמך נשמר: ' + S.fileName, 'info', 4500);
+    return true;
   }));
 }
 
@@ -2817,7 +2844,9 @@ async function newBlankDoc(){
 }
 async function newFromImages(){
   const files = await pickFiles('image/png,image/jpeg,image/webp,image/gif,image/bmp', true);
-  if (!files.length) return;
+  if (files.length) return pdfFromImages(files);
+}
+async function pdfFromImages(files){
   await busy('יוצר PDF…', async () => {
     const doc = await PDFLib.PDFDocument.create();
     for (let i = 0; i < files.length; i++) await addImagePage(doc, files[i], i);
@@ -3318,6 +3347,8 @@ const ICONS = {
   pagenum: 'M9 4L7 20M17 4l-2 16M4 9h16M3 15h16', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5', info: 'M12 8h.01M11 12h1v5h1M12 3a9 9 0 100 18 9 9 0 000-18z',
   newdoc: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6', imgpdf: 'M4 5h16v14H4zM4 16l5-5 4 4M14 9h6M17 6v6', rotate: 'M20 12a8 8 0 11-2.3-5.6M20 4v5h-5',
   blank: 'M6 3h8l4 4v14H6zM14 3v4h4', export: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M12 2v6M9 5l3 3 3-3', font: 'M4 20L10 4h1l6 16M6.5 14h8M19 20v-6',
+  share: 'M12 15V3M7.5 7L12 2.5 16.5 7M5 11v9h14v-9', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v2', shrink: 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5',
+  camera: 'M3 7h4l2-3h6l2 3h4v13H3zM12 9.5a4 4 0 100 8 4 4 0 000-8z',
   ocr: 'M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 9h10M7 12h10M7 15h6',
   form: 'M4 4h16v16H4zM7 8h4M7 12h10M7 16h7', clear: 'M5 5l14 14M19 5L5 19', split: 'M6 3h12v7H6zM6 14h12v7H6zM3 12h18',
 };
@@ -3343,6 +3374,7 @@ const C = {
   extract: needDoc(() => { const r = prompt('אילו עמודים לחלץ? (למשל 1-3, 5)', String(S.curPage + 1)); if (r) extractPages(parseRanges(r, S.vps.length)); }),
   split: needDoc(() => { const n = prompt('לפצל לקבצים של כמה עמודים כל אחד?', '1'); if (n !== null) splitEvery(n); }),
   exportImg: needDoc(() => exportPageImage()), saveAs: needDoc(() => saveDoc(true)), save: needDoc(() => saveDoc(false)), print: needDoc(() => printDoc()),
+  share: needDoc(() => shareDoc()), compress: needDoc(() => compressDialog()), protect: needDoc(() => protectDialog()),
   fillForm: needDoc(() => showSide('forms', true)), clearForm: needDoc(() => clearForm()), applyRedact: needDoc(() => applyRedactions()),
 };
 // [kind, id, label, icon?, fn?]   kind: tool | cmd
@@ -3364,11 +3396,14 @@ const CATS = [
     ['cmd', 'merge', 'צירוף קובצי PDF', 'merge', C.merge], ['cmd', 'imgpdf', 'הוספת תמונות כעמודים', 'imgpdf', C.imgPages]] },
   { id: 'create', name: 'יצירת PDF', color: '#1e8cf5', icon: 'newdoc', items: [
     ['cmd', 'open', 'פתיחת קובץ', 'open', () => openFile()], ['cmd', 'newdoc', 'מסמך ריק חדש', 'newdoc', () => newBlankDoc()],
-    ['cmd', 'imgpdf', 'PDF מתמונות', 'imgpdf', () => newFromImages()]] },
+    ['cmd', 'imgpdf', 'PDF מתמונות', 'imgpdf', () => newFromImages()],
+    ['cmd', 'camera', 'סריקה עם המצלמה', 'camera', () => scanDialog()]] },
   { id: 'convert', name: 'ייצוא והמרה', color: '#2ec9e8', icon: 'export', items: [
     ['cmd', 'export', 'ייצוא עמוד כתמונה', 'export', C.exportImg], ['cmd', 'extract', 'שמירת עמודים כקובץ נפרד', 'extract', C.extract],
+    ['cmd', 'shrink', 'הקטנת קובץ', 'shrink', C.compress],
     ['cmd', 'split', 'פיצול לקבצים', 'split', C.split], ['cmd', 'saveas', 'שמירה בשם', 'saveas', C.saveAs], ['cmd', 'print', 'הדפסה', 'print', C.print]] },
   { id: 'ocr', name: 'סריקה וזיהוי טקסט (OCR)', color: '#6aa8ff', icon: 'ocr', items: [
+    ['cmd', 'camera', 'סריקה עם המצלמה', 'camera', () => scanDialog()],
     ['cmd', 'ocr', 'זיהוי טקסט בעברית ובאנגלית', 'ocr', C.ocr], ['cmd', 'search', 'חיפוש במסמך', 'search', C.search]] },
   { id: 'forms', name: 'מילוי טפסים', color: '#38b0ff', icon: 'form', items: [
     ['cmd', 'form', 'מילוי שדות הטופס', 'form', C.fillForm], ['tool', 'text', 'טקסט חופשי', 'newtext'], ['cmd', 'clear', 'ניקוי הטופס', 'clear', C.clearForm]] },
@@ -3377,6 +3412,7 @@ const CATS = [
   { id: 'protect', name: 'השחרה והסתרה', color: '#3f7ae0', icon: 'redact', items: [
     ['tool', 'redact', 'סימון אזורים להשחרה'], ['cmd', 'applyredact', 'החלת ההשחרות', 'applyredact', C.applyRedact], ['tool', 'whiteout', 'כיסוי בלבן'],
     ['cmd', 'applyredact', 'הסרה לצמיתות של אזורים מכוסים', 'whiteout', needDoc(() => applyRedactions(false, { covers: true }))],
+    ['cmd', 'lock', 'הגנה בסיסמה', 'lock', C.protect],
     ['cmd', 'clear', 'הסרת מידע מוסתר', 'info', needDoc(() => sanitizeDialog())]] },
 ];
 const NAV = [['home', 'כל הכלים'], ['edit', 'עריכה'], ['comment', 'הערות'], ['convert', 'המרה'], ['sign', 'חתימה']];
@@ -3498,10 +3534,14 @@ function appMenu(anchor){
   flyout(anchor, [
     { icon: 'open', label: 'פתיחה…', key: 'Ctrl+O', run: () => openFile() },
     { icon: 'newdoc', label: 'מסמך ריק חדש', run: () => newBlankDoc() },
-    { icon: 'imgpdf', label: 'יצירת PDF מתמונות', run: () => newFromImages() }, '-',
+    { icon: 'imgpdf', label: 'יצירת PDF מתמונות', run: () => newFromImages() },
+    { icon: 'camera', label: 'סריקה עם המצלמה', run: () => scanDialog() }, '-',
     { icon: 'save', label: 'שמירה', key: 'Ctrl+S', disabled: !S.pdf, run: C.save },
     { icon: 'saveas', label: 'שמירה בשם…', key: 'Ctrl+Shift+S', disabled: !S.pdf, run: C.saveAs },
+    ...(canShareFiles() ? [{ icon: 'share', label: 'שיתוף…', disabled: !S.pdf, run: C.share }] : []),
     { icon: 'print', label: 'הדפסה', key: 'Ctrl+P', disabled: !S.pdf, run: C.print }, '-',
+    { icon: 'shrink', label: 'הקטנת קובץ', disabled: !S.pdf, run: C.compress },
+    { icon: 'lock', label: 'הגנה בסיסמה', on: !!S.protect, disabled: !S.pdf, run: C.protect },
     { icon: 'info', label: 'מאפייני מסמך', disabled: !S.pdf, run: C.docProps },
     { icon: 'clear', label: 'הסרת מידע מוסתר', disabled: !S.pdf, run: () => sanitizeDialog() },
     { icon: 'newdoc', label: 'יצירת עותק לעריכה (למסמך מוצפן או פגום)', disabled: !S.pdf, run: () => editableCopy() },
@@ -3520,6 +3560,7 @@ function newMenu(anchor){
     { icon: 'open', label: 'פתיחת קובץ…', run: () => openFile() },
     { icon: 'newdoc', label: 'מסמך ריק חדש', run: () => newBlankDoc() },
     { icon: 'imgpdf', label: 'PDF מתמונות', run: () => newFromImages() },
+    { icon: 'camera', label: 'סריקה עם המצלמה', run: () => scanDialog() },
     { icon: 'merge', label: 'צירוף קבצים למסמך', disabled: !S.pdf, run: C.merge },
   ], 'below');
 }
@@ -4021,7 +4062,7 @@ function initUI(){
     initUI();
     window.__appReady = true;
     $('#boot').remove();
-    offerRecovery();
+    takeShared().then(offerRecovery);
   } catch (e){
     console.error(e);
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4266,6 +4307,7 @@ if ('launchQueue' in window){
     for (const handle of params.files){   // each file in its own tab
       try {
         const file = await handle.getFile();
+        if (!isPdfFile(file)){ await openMixedFiles([file]); continue; }
         await busy('פותח…', async () => openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle));
       } catch (e){ toast('לא ניתן לפתוח את הקובץ: ' + e.message, 'err'); }
     }
@@ -4273,7 +4315,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -4283,6 +4325,7 @@ const CREDITS = [
   ['Tesseract OCR ונתוני השפות', 'Google ואחרים', 'Apache-2.0', 'https://github.com/tesseract-ocr/tessdata_fast'],
   ['גופן Alef', 'Hagilda & Mushon', 'SIL OFL 1.1', 'https://fonts.google.com/specimen/Alef'],
   ['גופן David Libre', 'Monotype & Meir Sadan', 'SIL OFL 1.1', 'https://fonts.google.com/specimen/David+Libre'],
+  ['גופנים נוספים (פירוט בעמוד הרישיונות באתר)', 'Google ואחרים', 'SIL OFL 1.1', 'https://fonts.google.com'],
 ];
 function aboutDialog(){
   const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', style: { color: '#6aa0ff' } }, text);
@@ -5135,7 +5178,7 @@ async function recoverySync(){
   for (const d of [...DOCS]){
     if (docBusy) return recoverySoon();
     const cur = d === DOCS[curDoc], s = cur ? S : d, id = d.recoveryId ||= RECOVERY.session + '|' + uid(), was = d.recovered;
-    if (!on || !s.dirty || !s.bytes || s.encrypted || s.password) continue;
+    if (!on || !s.dirty || !s.bytes || s.encrypted || s.password || s.protect) continue;
     if (s.bytes.length > RECOVERY.MAX){ recoveryTooBig(); continue; }
     keep.add(id);
     if (!cur && was && was.annots === s.annots && was.values === s.formValues && was.bytes === s.bytes) continue;   // a tab in the background does not change
@@ -5218,7 +5261,7 @@ async function recoveryDialog(){
   const box = h('input', { type: 'checkbox', checked: recoveryOn() });
   const ok = await modal('שחזור אוטומטי', h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
     h('label', { class: 'row2', style: { marginBottom: '10px', fontWeight: 600 } }, box, 'לשמור עותק לשחזור בזמן העבודה'),
-    h('div', { class: 'hint' }, 'אם האפליקציה נסגרת לפני ששמרת, בפתיחה הבאה תוצע לך אפשרות להמשיך מאותו מקום. העותק נשמר רק בדפדפן במכשיר הזה, ונמחק כששומרים או סוגרים את המסמך. מסמכים מוצפנים לא מועתקים.'),
+    h('div', { class: 'hint' }, 'אם האפליקציה נסגרת לפני ששמרת, בפתיחה הבאה תוצע לך אפשרות להמשיך מאותו מקום. העותק נשמר רק בדפדפן במכשיר הזה, ונמחק כששומרים או סוגרים את המסמך. מסמכים מוגנים בסיסמה לא מועתקים.'),
     h('div', { class: 'hint', style: { marginTop: '8px' } }, 'במחשב שאנשים אחרים משתמשים בו כדאי לכבות.')), [['אישור', true, 'primary'], ['ביטול', null]]);
   if (!ok || box.checked === recoveryOn()) return;
   if (box.checked){ localStorage.removeItem('pdfstudio.recovery'); recoverySoon(); toast('השחזור האוטומטי פועל'); return; }
@@ -5236,6 +5279,424 @@ for (const ev of ['pointerup', 'keyup', 'input', 'drop']) addEventListener(ev, (
 // a phone may drop a hidden tab without a word: copy right away
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && DOCS.length) recoveryNow(); });
 addEventListener('pagehide', () => { if (DOCS.length) recoveryNow(); });
+
+;
+/* ---------- password protection ----------
+   AES-256 (PDF 2.0, revision 6). pdf-lib cannot encrypt, so the finished file is read again and every string and stream
+   is encrypted here with the browser's own WebCrypto. The document on screen stays open as usual; S.protect holds the password
+   (in memory only) so every later save is protected too. */
+const joinBytes = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts){ out.set(p, at); at += p.length; } return out; };
+const randomBytes = n => crypto.getRandomValues(new Uint8Array(n));
+const aesKey = (raw, use) => crypto.subtle.importKey('raw', raw, 'AES-CBC', false, [use]);
+const cbcEncrypt = async (key, iv, data) => new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, key, data));   // adds the padding PDF asks for
+const cbcDecrypt = async (key, iv, data) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, key, data));
+/** whole blocks without padding: WebCrypto always pads, so the extra block is cut off, or added before decrypting */
+const rawEncrypt = async (raw, iv, data) => (await cbcEncrypt(await aesKey(raw, 'encrypt'), iv, data)).subarray(0, data.length);
+async function rawDecrypt(raw, iv, data){
+  const pad = await rawEncrypt(raw, data.subarray(data.length - 16), new Uint8Array(16).fill(16));
+  return cbcDecrypt(await aesKey(raw, 'decrypt'), iv, joinBytes(data, pad));
+}
+const passwordBytes = p => new TextEncoder().encode(p.normalize('NFKC')).subarray(0, 127);
+/** ISO 32000-2, algorithm 2.B */
+async function hash2B(pw, salt, udata = new Uint8Array(0)){
+  const sha = async (n, d) => new Uint8Array(await crypto.subtle.digest('SHA-' + n, d));
+  let k = await sha(256, joinBytes(pw, salt, udata)), last = 0;
+  for (let i = 0; i < 64 || last > i - 32; i++){
+    const one = joinBytes(pw, k, udata), k1 = new Uint8Array(one.length * 64); for (let j = 0; j < 64; j++) k1.set(one, j * one.length);
+    const e = await rawEncrypt(k.subarray(0, 16), k.subarray(16, 32), k1);
+    let mod = 0; for (let j = 0; j < 16; j++) mod += e[j];
+    k = await sha([256, 384, 512][mod % 3], e); last = e[e.length - 1];
+  }
+  return k.subarray(0, 32);
+}
+/** runs fn(bytes) over every string and stream of the document and puts the result in their place */
+async function mapCrypt(doc, fn, skipRef){
+  const { PDFDict, PDFArray, PDFString, PDFHexString, PDFStream, PDFRawStream, PDFName } = PDFLib, ctx = doc.context, jobs = [];
+  const isStr = o => o instanceof PDFString || o instanceof PDFHexString, hex = b => { let s = ''; for (const x of b) s += x.toString(16).padStart(2, '0'); return PDFHexString.of(s); };
+  const str = (o, put) => jobs.push(async () => put(hex(await fn(o.asBytes()))));
+  const walk = o => {
+    if (o instanceof PDFDict){
+      const sig = o.has(PDFName.of('ByteRange'));   // the signature itself is never encrypted
+      for (const [k, v] of o.entries()) if (isStr(v)){ if (!(sig && k === PDFName.of('Contents'))) str(v, n => o.set(k, n)); } else walk(v);
+    } else if (o instanceof PDFArray){ for (let i = 0; i < o.size(); i++){ const v = o.get(i); if (isStr(v)) str(v, n => o.set(i, n)); else walk(v); } }
+  };
+  for (const [ref, o] of ctx.enumerateIndirectObjects()){
+    if (skipRef && ref.tag === skipRef.tag) continue;
+    if (isStr(o)) str(o, n => ctx.assign(ref, n));
+    else if (o instanceof PDFStream){
+      walk(o.dict); if (o.dict.lookup(PDFName.of('Type')) === PDFName.of('XRef')) continue;
+      jobs.push(async () => ctx.assign(ref, PDFRawStream.of(o.dict, await fn(o instanceof PDFRawStream ? o.contents : o.getContents()))));
+    } else walk(o);
+  }
+  for (let i = 0; i < jobs.length; i += 64) await Promise.all(jobs.slice(i, i + 64).map(f => f()));
+}
+async function protectBytes(bytes, password){
+  const { PDFName: { of: N }, PDFHexString } = PDFLib, doc = await loadEditable(bytes), ctx = doc.context;
+  const pw = passwordBytes(password), fileKey = randomBytes(32), zero = new Uint8Array(16), hex = b => PDFHexString.of([...b].map(x => x.toString(16).padStart(2, '0')).join(''));
+  pruneUnreachable(doc);
+  const key = await aesKey(fileKey, 'encrypt');
+  await mapCrypt(doc, async b => { const iv = randomBytes(16); return joinBytes(iv, await cbcEncrypt(key, iv, b)); });
+  const uv = randomBytes(8), uk = randomBytes(8), U = joinBytes(await hash2B(pw, uv), uv, uk), UE = await rawEncrypt(await hash2B(pw, uk), zero, fileKey);
+  const ov = randomBytes(8), ok = randomBytes(8), O = joinBytes(await hash2B(pw, ov, U), ov, ok), OE = await rawEncrypt(await hash2B(pw, ok, U), zero, fileKey);
+  const perms = joinBytes([0xFC, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x54, 0x61, 0x64, 0x62], randomBytes(4));   // everything is allowed to whoever knows the password
+  ctx.trailerInfo.Encrypt = ctx.register(ctx.obj({ Filter: 'Standard', V: 5, R: 6, Length: 256, P: -4, U: hex(U), UE: hex(UE), O: hex(O), OE: hex(OE), Perms: hex(await rawEncrypt(fileKey, zero, perms)),
+    CF: { StdCF: { CFM: 'AESV3', AuthEvent: 'DocOpen', Length: 32 } }, StmF: 'StdCF', StrF: 'StdCF' }));
+  const id = hex(randomBytes(16)); ctx.trailerInfo.ID = ctx.obj([id, id]);
+  doc.catalog.set(N('Extensions'), ctx.obj({ ADBE: { BaseVersion: '1.7', ExtensionLevel: 8 } }));
+  return doc.save({ useObjectStreams: false, updateFieldAppearances: false });
+}
+function hasBytes(b, text){
+  const t = new TextEncoder().encode(text);
+  for (let i = b.indexOf(t[0]); i >= 0; i = b.indexOf(t[0], i + 1)){ let k = 1; while (k < t.length && b[i + k] === t[k]) k++; if (k === t.length) return true; }
+  return false;
+}
+/** opens the lock of a file written as above, for someone who gave its password. Null: another kind of encryption, or a file
+    whose owner did not allow changes to those who only have the opening password */
+async function unlockBytes(bytes, password){
+  if (!password || hasBytes(bytes, '/ObjStm')) return null;
+  const { PDFName: { of: N }, PDFNumber } = PDFLib, doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }), ctx = doc.context;
+  const ref = ctx.trailerInfo.Encrypt, e = ref && ctx.lookup(ref); if (!(e instanceof PDFLib.PDFDict)) return null;
+  const num = k => { const v = e.lookup(N(k)); return v instanceof PDFNumber ? v.asNumber() : null; }, get = (k, n) => e.lookup(N(k))?.asBytes?.().slice(0, n);
+  const cf = e.lookup(N('CF'))?.lookup?.(N('StdCF'));
+  if (num('R') !== 6 || cf?.lookup(N('CFM')) !== N('AESV3') || e.lookup(N('StmF')) !== N('StdCF') || e.lookup(N('StrF')) !== N('StdCF') || String(e.lookup(N('EncryptMetadata'))) === 'false') return null;
+  const pw = passwordBytes(password), U = get('U', 48), O = get('O', 48), same = (a, b) => a.every((x, i) => x === b[i]);
+  if (!U || !O || !get('UE', 32) || !get('OE', 32)) return null;
+  let fileKey;
+  if (same(await hash2B(pw, O.subarray(32, 40), U), O)) fileKey = await rawDecrypt(await hash2B(pw, O.subarray(40, 48), U), new Uint8Array(16), get('OE', 32));
+  else if ((num('P') & 8) && same(await hash2B(pw, U.subarray(32, 40)), U)) fileKey = await rawDecrypt(await hash2B(pw, U.subarray(40, 48)), new Uint8Array(16), get('UE', 32));
+  else return null;
+  const key = await aesKey(fileKey, 'decrypt');
+  await mapCrypt(doc, async b => b.length < 32 ? new Uint8Array(0) : cbcDecrypt(key, b.subarray(0, 16), b.subarray(16)), ref);
+  ctx.delete(ref); ctx.trailerInfo.Encrypt = undefined;
+  return doc.save({ updateFieldAppearances: false });
+}
+/** the file as it leaves the app: with its password, when it has one */
+const protectedOut = async bytes => S.protect && !S.encrypted ? protectBytes(bytes, S.protect) : bytes;
+
+async function protectDialog(){
+  if (S.encrypted){ toast(ENCRYPTED_MSG, 'err', 8000); return; }
+  const had = S.protect, a = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', dir: 'ltr' }), b = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', dir: 'ltr' });
+  const err = h('div', { class: 'hint', role: 'alert', style: { color: '#ff8a80', minHeight: '18px' } }), show = h('input', { type: 'checkbox', onchange: () => { a.type = b.type = show.checked ? 'text' : 'password'; } });
+  const check = () => { err.textContent = !a.value ? 'צריך לכתוב סיסמה.' : a.value !== b.value ? 'שתי הסיסמאות לא זהות.' : ''; return err.textContent ? KEEP_OPEN : 'set'; };
+  const c = await modal(had ? 'שינוי הסיסמה' : 'הגנה בסיסמה', h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } },
+    fld(had ? 'סיסמה חדשה' : 'סיסמה', a), fld('הסיסמה שוב', b), h('label', { class: 'row2' }, show, 'הצגת הסיסמה'), err,
+    h('div', { class: 'hint' }, 'הקובץ יוצפן, ומי שיפתח אותו בכל תוכנה יצטרך לכתוב את הסיסמה. אם היא תישכח, אי אפשר לשחזר אותה ולא יהיה אפשר לפתוח את הקובץ.'),
+    h('div', { class: 'hint', style: { marginTop: '6px' } }, 'הסיסמה חלה על שמירה, שיתוף והקטנה של המסמך הזה. עמודים שמייצאים לקובץ נפרד יוצאים בלי סיסמה, וקבצים שכבר נשמרו בלי סיסמה לא משתנים.')),
+    [['שמירה עם סיסמה', check, 'primary'], had ? ['הסרת הסיסמה', 'off', 'danger'] : null, ['ביטול', null]].filter(Boolean));
+  if (!c) return;
+  S.protect = c === 'set' ? a.value : undefined;
+  if (!(await saveDoc(true))) S.protect = had;   // nothing was saved: as before
+  updateQuick();
+}
+
+;
+/* ---------- smaller files ----------
+   Pictures take most of a large PDF. Each one is brought down to the resolution the page needs and written as JPEG;
+   text, fonts and drawings stay as they are. The result is a copy: the open document does not change. */
+const SQUEEZE = { light: ['קלה', 'כמעט בלי הבדל, טובה גם להדפסה', 220, 0.85], normal: ['רגילה', 'מתאימה למייל ולקריאה במסך', 150, 0.72], strong: ['חזקה', 'הקובץ הכי קטן, תמונות פחות חדות', 100, 0.5] };
+const sizeText = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
+
+/** each image of the document with the longest side (in points) of the largest page that shows it */
+function imageUses(doc){
+  const { PDFName: { of: N }, PDFDict, PDFRef, PDFStream } = PDFLib, uses = new Map(), pages = doc.getPages();
+  const visit = (res, side, seen) => {
+    if (!(res instanceof PDFDict)) return;
+    for (const kind of ['XObject', 'Pattern']){
+      const d = res.lookup(N(kind)); if (!(d instanceof PDFDict)) continue;
+      for (const [, ref] of d.entries()){
+        if (!(ref instanceof PDFRef) || seen.has(ref.tag)) continue; seen.add(ref.tag);
+        const o = doc.context.lookup(ref); if (!(o instanceof PDFStream)) continue;
+        if (o.dict.lookup(N('Subtype')) === N('Image')) uses.set(ref.tag, { ref, side: Math.max(side, uses.get(ref.tag)?.side || 0) });
+        else visit(o.dict.lookup(N('Resources')), side, seen);
+      }
+    }
+  };
+  for (const p of pages){ const { width, height } = p.getSize(); visit(p.node.Resources(), Math.max(width, height), new Set()); }
+  return [...uses.values()];
+}
+/** colours per pixel: 1 or 3 for the colour spaces a JPEG can replace, otherwise 0 */
+function plainColors(cs){
+  const { PDFName: { of: N }, PDFArray, PDFName } = PDFLib, name = cs instanceof PDFArray ? cs.lookup(0) : cs;
+  if (name === N('DeviceRGB') || name === N('CalRGB')) return 3;
+  if (name === N('DeviceGray') || name === N('CalGray')) return 1;
+  if (cs instanceof PDFArray && name === N('ICCBased')){ const n = cs.lookup(1)?.dict?.lookup(PDFName.of('N'))?.asNumber?.(); return n === 1 || n === 3 ? n : 0; }
+  return 0;
+}
+function jpegColors(b){
+  for (let p = 2; p + 9 < b.length && b[p] === 0xFF;){ const m = b[p + 1]; if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return b[p + 9]; p += 2 + ((b[p + 2] << 8) | b[p + 3]); }
+  return 0;
+}
+/** without EXIF rotation and colour profiles: a PDF shows the plain pixels */
+function plainJpeg(b){
+  const keep = [b.subarray(0, 2)]; let p = 2;
+  while (p + 4 <= b.length && b[p] === 0xFF && b[p + 1] !== 0xDA){ const end = p + 2 + ((b[p + 2] << 8) | b[p + 3]); if (b[p + 1] !== 0xE1 && b[p + 1] !== 0xE2) keep.push(b.subarray(p, end)); p = end; }
+  return new Blob([...keep, b.subarray(p)], { type: 'image/jpeg' });
+}
+/** rows filtered as in PNG files (predictor 10-15) */
+function unfilterRows(d, w, rows, n){
+  const len = w * n, out = new Uint8Array(len * rows);
+  for (let y = 0; y < rows; y++){
+    const f = d[y * (len + 1)], at = y * (len + 1) + 1, o = y * len;
+    for (let x = 0; x < len; x++){
+      const a = x >= n ? out[o + x - n] : 0, b = y ? out[o + x - len] : 0, c = x >= n && y ? out[o + x - len - n] : 0; let add = 0;
+      if (f === 1) add = a; else if (f === 2) add = b; else if (f === 3) add = (a + b) >> 1;
+      else if (f === 4){ const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[o + x] = d[at + x] + add;
+    }
+  }
+  return out;
+}
+async function squeezeImage(doc, { ref, side }, dpi, q){
+  const { PDFName: { of: N }, PDFArray, PDFRawStream, PDFNumber, PDFDict } = PDFLib, o = doc.context.lookup(ref);
+  if (!(o instanceof PDFRawStream) || o.contents.length < 8000) return;
+  const d = o.dict, get = k => d.lookup(N(k)), num = k => get(k) instanceof PDFNumber ? get(k).asNumber() : 0, w = num('Width'), hh = num('Height');
+  if (!w || !hh || w * hh > 100e6 || String(get('ImageMask')) === 'true' || d.has(N('Decode')) || get('Mask') instanceof PDFArray || get('SMask')?.dict?.has(N('Matte')) || num('BitsPerComponent') !== 8) return;
+  let filter = get('Filter'); if (filter instanceof PDFArray){ if (filter.size() !== 1) return; filter = filter.lookup(0); }
+  let parms = get('DecodeParms'); if (parms instanceof PDFArray) parms = parms.lookup(0);
+  const n = plainColors(get('ColorSpace')); if (!n) return;
+  let src;
+  if (filter === N('DCTDecode')){
+    if (jpegColors(o.contents) !== n || (parms instanceof PDFDict && parms.has(N('ColorTransform')))) return;
+    src = await createImageBitmap(plainJpeg(o.contents), { colorSpaceConversion: 'none' });
+    if (src.width !== w || src.height !== hh) return src.close();
+  } else if (filter === N('FlateDecode')){
+    let px = PDFLib.decodePDFRawStream(o).decode(); const pred = parms instanceof PDFDict ? parms.lookup(N('Predictor'))?.asNumber?.() || 1 : 1;
+    if (pred >= 10){ if (px.length < (w * n + 1) * hh) return; px = unfilterRows(px, w, hh, n); } else if (pred !== 1) return;
+    if (px.length < w * hh * n) return;
+    const img = new ImageData(w, hh), t = img.data;
+    for (let i = 0, k = 0, e = w * hh; i < e; i++, k += 4){ const j = i * n; t[k] = px[j]; t[k + 1] = px[n === 3 ? j + 1 : j]; t[k + 2] = px[n === 3 ? j + 2 : j]; t[k + 3] = 255; }
+    src = await createImageBitmap(img);
+  } else return;
+  let sc = dpi * side / 72 / Math.max(w, hh); if (sc > 0.9) sc = 1;
+  const c = h('canvas'); c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(hh * sc));
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height); src.close();
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q)), nw = c.width, nh = c.height; c.width = c.height = 0;
+  if (!blob || blob.type !== 'image/jpeg' || blob.size > o.contents.length * 0.9) return;
+  d.set(N('Width'), PDFNumber.of(nw)); d.set(N('Height'), PDFNumber.of(nh)); d.set(N('Filter'), N('DCTDecode')); d.delete(N('DecodeParms'));
+  if (n === 1) d.set(N('ColorSpace'), N('DeviceRGB'));   // the browser writes colour JPEGs only
+  doc.context.assign(ref, PDFRawStream.of(d, new Uint8Array(await blob.arrayBuffer())));
+}
+async function compressBytes(bytes, level){
+  const { PDFName: { of: N }, PDFRawStream } = PDFLib, [, , dpi, q] = SQUEEZE[level], doc = await loadEditable(bytes);
+  pruneUnreachable(doc);
+  const list = imageUses(doc);
+  for (const [i, u] of list.entries()){ progress(i, list.length); checkCancel(); try { await squeezeImage(doc, u, dpi, q); } catch (e){ console.warn('image kept', e); } }
+  for (const [ref, o] of doc.context.enumerateIndirectObjects()) if (o instanceof PDFRawStream && !o.dict.has(N('Filter')) && o.contents.length > 300 && o.dict.lookup(N('Type')) !== N('Metadata')){
+    const packed = doc.context.flateStream(o.contents).contents;
+    if (packed.length < o.contents.length){ o.dict.set(N('Filter'), N('FlateDecode')); doc.context.assign(ref, PDFRawStream.of(o.dict, packed)); }
+  }
+  const out = await doc.save({ updateFieldAppearances: false });
+  return out.length < bytes.length ? out : bytes;
+}
+/** writes a separate file; the open document keeps its own name and place. True when it was written */
+async function saveCopy(bytes, name){
+  if ('showSaveFilePicker' in window) try {
+    const hd = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+    if (S.fileHandle && await hd.isSameEntry?.(S.fileHandle)){ toast('זה הקובץ שפתוח עכשיו. בחר שם אחר, כדי שהמקור יישאר.', 'err'); return false; }
+    const w = await hd.createWritable(); await w.write(bytes); await w.close(); toast('העותק נשמר: ' + hd.name, 'info', 4500); return true;
+  } catch (e){ if (e.name === 'AbortError') return false; console.warn(e); }
+  download(bytes, name); toast('העותק הורד לתיקיית ההורדות: ' + name, 'info', 4500); return true;
+}
+async function compressDialog(){
+  if (S.encrypted){ toast(ENCRYPTED_MSG, 'err', 8000); return; }
+  if (docLocked()) return;
+  let level = 'normal', bytes = null;
+  for (;;){
+    const ok = await modal('הקטנת קובץ', h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } },
+      h('div', { class: 'list', role: 'radiogroup', 'aria-label': 'רמת ההקטנה' }, Object.entries(SQUEEZE).map(([k, [name, text]]) => h('label', { class: 'item pickrow' },
+        h('input', { type: 'radio', name: 'squeeze', value: k, checked: k === level, onchange: () => { level = k; } }), h('span', {}, h('b', {}, name), h('div', { class: 'hint' }, text))))),
+      h('div', { class: 'hint', style: { marginTop: '10px' } }, 'ההקטנה פועלת על התמונות שבמסמך. הטקסט נשאר חד. נוצר עותק, והמסמך הפתוח לא משתנה.')), [['הקטנה', true, 'primary'], ['ביטול', null]]);
+    if (!ok || docLocked()) return;
+    const res = await withDoc(() => busy('מקטין את הקובץ…', async () => { bytes ||= await finalBytes(); const small = await compressBytes(bytes, level); return { small, out: await protectedOut(small) }; }, { cancellable: true }));
+    if (!res) return;
+    const pct = Math.round(100 - 100 * res.small.length / bytes.length), name = safeFileName(baseName(S.fileName) + ' - מוקטן') + '.pdf', none = pct < 3;
+    const c = await modal(none ? 'אין הרבה מה להקטין' : 'הקובץ הוקטן', h('div', { style: { maxWidth: '440px', lineHeight: 1.7 } },
+      none ? `המסמך (\u2066${sizeText(bytes.length)}\u2069) כבר קטן ביחס לתוכן שלו. ההקטנה עוזרת בעיקר למסמכים סרוקים ולמסמכים עם תמונות גדולות.`
+        : h('div', { class: 'sizes' }, h('bdi', { dir: 'ltr' }, sizeText(bytes.length)), ' ← ', h('b', {}, h('bdi', { dir: 'ltr' }, sizeText(res.small.length))), h('span', { class: 'muted' }, ` (קטן ב-${pct}%)`)),
+      !none && isSignedBytes(bytes) ? h('div', { class: 'hint' }, 'המסמך חתום דיגיטלית. בעותק המוקטן החתימה הדיגיטלית לא תהיה בתוקף.') : null),
+      none ? [['רמה אחרת', 'again', 'primary'], ['סגירה', null]]
+        : [['שמירת עותק', 'save', 'primary'], canShareFiles() ? ['שיתוף', () => { sharePdf(res.out, name); return null; }] : null, ['רמה אחרת', 'again'], ['ביטול', null]].filter(Boolean));
+    if (c === 'save') await saveCopy(res.out, name);
+    if (c !== 'again') return;
+  }
+}
+
+;
+/* ---------- sharing with other apps ----------
+   Out: the system's own share sheet (WhatsApp, mail…). In: on a phone the installed app is offered when a PDF or a picture is
+   shared; the service worker keeps the files for a moment (sw.js) and opens the app, which takes them and deletes them. */
+const SHARED_CACHE = 'pdf-studio-shared';
+const pdfFile = (bytes, name) => new File([bytes], name, { type: 'application/pdf' });
+const canShareFiles = () => { try { return !!navigator.canShare?.({ files: [pdfFile(new Uint8Array(1), 'a.pdf')] }); } catch { return false; } };
+/** must start from a click. True: shared, or closed by the user; false: the browser asks for a new click */
+async function sharePdf(bytes, name){
+  try { await navigator.share({ files: [pdfFile(bytes, name)] }); return true; }
+  catch (e){
+    if (e.name === 'AbortError') return true;
+    if (e.name === 'NotAllowedError') return false;
+    console.warn(e); download(bytes, name); toast('השיתוף לא הצליח, ולכן הקובץ הורד לתיקיית ההורדות.', 'err'); return true;
+  }
+}
+async function shareDoc(){
+  if (docLocked()) return;
+  const name = withPdfExt(S.fileName), bytes = await withDoc(() => busy('מכין לשיתוף…', async () => protectedOut(await finalBytes())));
+  if (!bytes || await sharePdf(bytes, name)) return;
+  // preparing took longer than a click counts for: one more click
+  await modal('הקובץ מוכן לשיתוף', h('div', { style: { overflowWrap: 'anywhere' } }, name, h('span', { class: 'muted' }, ' · ', h('bdi', { dir: 'ltr' }, sizeText(bytes.length)))), [['שיתוף', () => { sharePdf(bytes, name); return true; }, 'primary'], ['ביטול', null]]);
+}
+const isPdfFile = f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
+async function openMixedFiles(files){
+  const pdfs = files.filter(isPdfFile), imgs = files.filter(f => !isPdfFile(f) && f.type.startsWith('image/'));
+  if (pdfs.length) await openPdfFiles(pdfs);
+  if (imgs.length) await pdfFromImages(imgs);
+  if (!pdfs.length && !imgs.length) toast('אפשר לפתוח כאן קובצי PDF ותמונות בלבד.', 'err');
+}
+async function takeShared(){
+  if (!('caches' in window) || !/^https?:$/.test(location.protocol)) return;
+  try {
+    if (!(await caches.has(SHARED_CACHE))) return;
+    const c = await caches.open(SHARED_CACHE), files = [];
+    for (const k of await c.keys()){ const r = await c.match(k); files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('X-Name') || 'document.pdf'), { type: r.headers.get('Content-Type') || '' })); }
+    await caches.delete(SHARED_CACHE);   // also when they are not opened: nothing stays behind
+    if (!new URLSearchParams(location.search).has('shared')) return;
+    history.replaceState(null, '', location.pathname);
+    if (files.length) await openMixedFiles(files); else toast('הקובץ ששותף לא הגיע. נסה לשתף אותו שוב.', 'err');
+  } catch (e){ console.warn('shared', e); toast('לא ניתן לפתוח את הקובץ ששותף: ' + (friendlyError(e) || ''), 'err'); }
+}
+
+;
+/* ---------- scanning with the camera ----------
+   A photo of a page becomes a straight page: its corners are found (and can be dragged), the perspective is undone,
+   and shadows are cleaned. Everything is computed here; the photos are not kept. */
+const SCAN = { MAX: 3000, OUT: 2340, MODES: { doc: 'מסמך צבעוני', gray: 'שחור-לבן', photo: 'כמו בתמונה' } };
+const pickPhoto = () => pickFiles('image/*', false, isPhone() || matchMedia('(pointer: coarse)').matches ? 'environment' : null);
+function canvasOf(w, hh){ const c = h('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(hh)); return c; }
+async function photoCanvas(file){
+  const img = await loadImage(await readDataUrl(file)); if (img.naturalWidth * img.naturalHeight > 100e6) throw new Error('IMAGE_TOO_BIG');
+  const sc = Math.min(1, SCAN.MAX / Math.max(img.naturalWidth, img.naturalHeight)), c = canvasOf(img.naturalWidth * sc, img.naturalHeight * sc);
+  c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, c.width, c.height); return c;
+}
+const quadArea = q => Math.abs(q.reduce((s, p, i) => { const n = q[(i + 1) % 4]; return s + p[0] * n[1] - n[0] * p[1]; }, 0)) / 2;
+const isConvex = q => { const s = q.map((p, i) => { const a = q[(i + 1) % 4], b = q[(i + 2) % 4]; return Math.sign((a[0] - p[0]) * (b[1] - a[1]) - (a[1] - p[1]) * (b[0] - a[0])); }); return s[0] !== 0 && s.every(x => x === s[0]); };
+/** corners of the sheet as parts of the picture (0..1): top left, top right, bottom right, bottom left. Null: not found */
+function findSheet(src){
+  const k = 240 / Math.max(src.width, src.height), c = canvasOf(src.width * k, src.height * k), w = c.width, hh = c.height, g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high'; g.filter = 'blur(1px)'; g.drawImage(src, 0, 0, w, hh);
+  const d = g.getImageData(0, 0, w, hh).data, v = new Uint8Array(w * hh), hist = new Float64Array(256);
+  for (let i = 0; i < v.length; i++){ v[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); hist[v[i]]++; }   // paper: bright, without a strong colour
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sb = 0, wb = 0, best = -1, thr = 128;
+  for (let i = 0; i < 256; i++){ wb += hist[i]; if (!wb || wb === v.length) continue; sb += i * hist[i]; const x = wb * (v.length - wb) * (sb / wb - (sum - sb) / (v.length - wb)) ** 2; if (x > best){ best = x; thr = i; } }
+  const seen = new Uint8Array(v.length); let top = null;
+  for (let i = 0; i < v.length; i++){
+    if (seen[i] || v[i] <= thr) continue;
+    const st = [i], a = { n: 0, c: [[1e9], [-1e9], [-1e9], [1e9]] }; seen[i] = 1;
+    while (st.length){
+      const p = st.pop(), x = p % w, y = (p - x) / w; a.n++;
+      if (x + y < a.c[0][0]) a.c[0] = [x + y, x, y]; if (x - y > a.c[1][0]) a.c[1] = [x - y, x + 1, y]; if (x + y > a.c[2][0]) a.c[2] = [x + y, x + 1, y + 1]; if (x - y < a.c[3][0]) a.c[3] = [x - y, x, y + 1];
+      for (const [q, ok] of [[p - 1, x > 0], [p + 1, x < w - 1], [p - w, y > 0], [p + w, y < hh - 1]]) if (ok && !seen[q] && v[q] > thr){ seen[q] = 1; st.push(q); }
+    }
+    if (!top || a.n > top.n) top = a;
+  }
+  if (!top || top.n < v.length * 0.12) return null;
+  const q = top.c.map(([, x, y]) => [x, y]), area = quadArea(q);
+  if (!isConvex(q) || top.n > area * 1.15 || top.n < area * 0.6 || area > v.length * 0.985) return null;
+  return q.map(([x, y]) => [clamp(x / w, 0, 1), clamp(y / hh, 0, 1)]);
+}
+/** width / height of the real sheet. A page photographed at an angle looks shorter than it is; its corners tell by how much
+    (Zhang and He, "Whiteboard scanning and image enhancement"). The lens is worked out too, or taken as a usual phone's */
+function sheetRatio(q, w, hh){
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const [m1, m2, m4, m3] = q.map(([x, y]) => [x - w / 2, y - hh / 2, 1]), k2 = dot(cross(m1, m4), m3) / dot(cross(m2, m4), m3), k3 = dot(cross(m1, m4), m2) / dot(cross(m3, m4), m2);
+  const n2 = m2.map((v, i) => k2 * v - m1[i]), n3 = m3.map((v, i) => k3 * v - m1[i]), big = Math.max(w, hh);
+  let f = Math.sqrt(-(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2])); if (!(f > big * 0.6 && f < big * 1.6)) f = big * 0.8;
+  const size = n => Math.sqrt((n[0] ** 2 + n[1] ** 2) / f ** 2 + n[2] ** 2), r = size(n2) / size(n3);
+  return r > 0.1 && r < 10 ? r : Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) / Math.hypot(q[0][0] - q[3][0], q[0][1] - q[3][1]);
+}
+/** the area between the corners as a straight page, its longer side at most `max` pixels */
+function straighten(src, quad, max){
+  const q = quad.map(([x, y]) => [x * src.width, y * src.height]), len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let hh = (len(q[0], q[3]) + len(q[1], q[2])) / 2, w = (len(q[0], q[1]) + len(q[3], q[2])) / 2; const ar = sheetRatio(q, src.width, src.height); if (ar > w / hh) w = hh * ar; else hh = w / ar;
+  const r = Math.max(w, hh) / Math.min(w, hh); if (Math.abs(r / Math.SQRT2 - 1) < 0.07){ if (hh > w) hh = w * Math.SQRT2; else w = hh * Math.SQRT2; }   // an A4 sheet
+  const sc = Math.min(1, max / Math.max(w, hh)), out = canvasOf(w * sc, hh * sc), W = out.width, H = out.height;
+  const s = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, src.width, src.height).data, sw = src.width, sh = src.height, g = out.getContext('2d', { willReadFrequently: true }), img = g.createImageData(W, H), t = img.data;
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, det = dx1 * dy2 - dx2 * dy1 || 1e-9;
+  const G = (sx * dy2 - dx2 * sy) / det, K = (dx1 * sy - sx * dy1) / det, A = x1 - x0 + G * x1, B = x3 - x0 + K * x3, D = y1 - y0 + G * y1, E = y3 - y0 + K * y3;
+  for (let y = 0, o = 0; y < H; y++){
+    const v = (y + 0.5) / H;
+    for (let x = 0; x < W; x++, o += 4){
+      const u = (x + 0.5) / W, z = G * u + K * v + 1, fx = clamp((A * u + B * v + x0) / z - 0.5, 0, sw - 1.001), fy = clamp((D * u + E * v + y0) / z - 0.5, 0, sh - 1.001);
+      const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, p = (iy * sw + ix) * 4, r1 = ix + 1 < sw ? 4 : 0, r2 = iy + 1 < sh ? sw * 4 : 0;
+      for (let c = 0; c < 3; c++) t[o + c] = (s[p + c] * (1 - ax) + s[p + r1 + c] * ax) * (1 - ay) + (s[p + r2 + c] * (1 - ax) + s[p + r2 + r1 + c] * ax) * ay;
+      t[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0); return out;
+}
+/** white paper without shadows: every area is measured against the brightest paper near it */
+function cleanPaper(c, mode){
+  if (mode === 'photo') return c;
+  const w = c.width, hh = c.height, g = c.getContext('2d', { willReadFrequently: true }), n = 24, step = Math.max(w, hh) / n, bw = Math.max(2, Math.ceil(w / step)), bh = Math.max(2, Math.ceil(hh / step));
+  const small = canvasOf(bw * 8, bh * 8), sg = small.getContext('2d', { willReadFrequently: true }); sg.imageSmoothingQuality = 'high'; sg.drawImage(c, 0, 0, small.width, small.height);
+  const sd = sg.getImageData(0, 0, small.width, small.height).data, bg = [0, 1, 2].map(() => new Float32Array(bw * bh));
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) for (let k = 0; k < 3; k++){ let m = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) m = Math.max(m, sd[((by * 8 + y) * small.width + bx * 8 + x) * 4 + k]); bg[k][by * bw + bx] = m; }
+  const near = (a, f, init) => a.map((_, i) => { const x = i % bw, y = (i - x) / bw; let r = init, cnt = 0; for (let j = -1; j <= 1; j++) for (let l = -1; l <= 1; l++){ const X = x + l, Y = y + j; if (X >= 0 && Y >= 0 && X < bw && Y < bh){ r = f(r, a[Y * bw + X]); cnt++; } } return init === 0 && f === add ? r / cnt : r; });
+  const add = (p, q) => p + q;
+  for (let k = 0; k < 3; k++){ const white = Math.max(...bg[k]); bg[k] = near(near(bg[k], Math.max, 0), add, 0).map(x => Math.max(x, white * 0.42, 1)); }
+  const img = g.getImageData(0, 0, w, hh), t = img.data, lo = mode === 'gray' ? 0.36 : 0.2, hi = 0.9;
+  for (let y = 0, o = 0; y < hh; y++){
+    const fy = clamp((y + 0.5) / hh * bh - 0.5, 0, bh - 1.001), iy = fy | 0, ay = fy - iy;
+    for (let x = 0; x < w; x++, o += 4){
+      const fx = clamp((x + 0.5) / w * bw - 0.5, 0, bw - 1.001), ix = fx | 0, ax = fx - ix, p = iy * bw + ix; let l = 0;
+      for (let k = 0; k < 3; k++){ const b = bg[k], m = (b[p] * (1 - ax) + b[p + 1] * ax) * (1 - ay) + (b[p + bw] * (1 - ax) + b[p + bw + 1] * ax) * ay, v = clamp((t[o + k] / m - lo) / (hi - lo), 0, 1); t[o + k] = v * 255; l += v * [0.299, 0.587, 0.114][k]; }
+      if (mode === 'gray') t[o] = t[o + 1] = t[o + 2] = l * 255;
+    }
+  }
+  g.putImageData(img, 0, 0); return c;
+}
+/** one photo: its corners and look. Resolves 'more' | 'again' | 'done' | null, with the picked photo in page.next */
+function scanPageDialog(page, count){
+  const src = page.canvas, view = h('div', { class: 'scanview', dir: 'ltr' }), pic = canvasOf(...(k => [src.width * k, src.height * k])(Math.min(1, 1000 / Math.max(src.width, src.height)))); pic.getContext('2d').drawImage(src, 0, 0, pic.width, pic.height);
+  const poly = s('polygon', {}), svg = s('svg', { viewBox: '0 0 1 1', preserveAspectRatio: 'none' }), thumb = h('div', { class: 'scanthumb' }); svg.append(poly);
+  view.style.setProperty('--ar', src.width / src.height);
+  const names = ['פינה שמאלית עליונה', 'פינה ימנית עליונה', 'פינה ימנית תחתונה', 'פינה שמאלית תחתונה'];
+  const tiny = canvasOf(...(k => [src.width * k, src.height * k])(Math.min(1, 700 / Math.max(src.width, src.height)))); tiny.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, tiny.width, tiny.height);
+  const preview = () => { const c = cleanPaper(straighten(tiny, page.quad, 420), page.mode); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'כך ייראה העמוד'); thumb.replaceChildren(c); };
+  const draw = () => { poly.setAttribute('points', page.quad.map(p => p.join(',')).join(' ')); dots.forEach((d, i) => { d.style.left = page.quad[i][0] * 100 + '%'; d.style.top = page.quad[i][1] * 100 + '%'; }); };
+  const move = (i, x, y) => { const q = page.quad.map(p => [...p]); q[i] = [clamp(x, 0, 1), clamp(y, 0, 1)]; if (!isConvex(q) || quadArea(q) < 0.01) return; page.quad = q; draw(); };
+  const dots = names.map((name, i) => h('button', { class: 'scandot', 'aria-label': name + '. אפשר להזיז עם החצים', onpointerdown: e => {
+    e.preventDefault(); const el = e.currentTarget, r = view.getBoundingClientRect(), dx = e.clientX - (r.left + page.quad[i][0] * r.width), dy = e.clientY - (r.top + page.quad[i][1] * r.height); el.setPointerCapture(e.pointerId); el.focus();
+    el.onpointermove = m => move(i, (m.clientX - dx - r.left) / r.width, (m.clientY - dy - r.top) / r.height); el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; preview(); };
+  }, onkeydown: e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); const k = e.shiftKey ? 0.03 : 0.005; move(i, page.quad[i][0] + d[0] * k, page.quad[i][1] + d[1] * k); preview(); } }));
+  view.append(pic, svg, ...dots); draw(); preview();
+  const mode = h('select', { class: 'inp', onchange: e => { page.mode = e.target.value; preview(); } }, Object.entries(SCAN.MODES).map(([k, t]) => h('option', { value: k, selected: k === page.mode }, t)));
+  const shoot = v => () => { page.next = pickPhoto(); return v; };   // the camera opens only straight from a click
+  return modal(`סריקה · עמוד ${count}`, h('div', { class: 'scan' }, view, h('div', { class: 'scanside' }, thumb, h('div', {}, fld('מראה', mode), h('div', { class: 'hint' }, 'גרור את הנקודות לפינות הדף.')))),
+    [['סיום', 'done', 'primary'], ['עמוד נוסף', shoot('more')], ['צילום מחדש', shoot('again')], ['ביטול', null]]);
+}
+const scanImage = async page => { const c = cleanPaper(straighten(page.canvas, page.quad, SCAN.OUT), page.mode), w = c.width, hh = c.height, blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82)); c.width = c.height = page.canvas.width = page.canvas.height = 0; return { w, h: hh, bytes: new Uint8Array(await blob.arrayBuffer()) }; };
+async function scanDialog(first = null){
+  const read = (f, mode = 'doc') => busy('מאתר את הדף…', async () => { const canvas = await photoCanvas(f); return { canvas, quad: findSheet(canvas) || [[0.03, 0.03], [0.97, 0.03], [0.97, 0.97], [0.03, 0.97]], mode }; });
+  const [f] = first ? [first] : await pickPhoto(); if (!f) return;
+  const done = []; let page = await read(f); if (!page) return;
+  for (;;){
+    const c = await scanPageDialog(page, done.length + 1);
+    if (!c){ if (done.length && !confirm(`לבטל את הסריקה? ${countOf(done.length + 1, 'עמוד אחד שצולם יימחק', 'עמודים שצולמו יימחקו')}.`)) continue; return; }
+    if (c === 'done') break;
+    const [f2] = await page.next, next = f2 && await read(f2, page.mode); if (!next) continue;   // the camera was closed: the same page is shown again
+    if (c === 'more') done.push(await busy('מעבד…', () => scanImage(page)));
+    page = next;
+  }
+  await busy('יוצר PDF…', async () => {
+    done.push(await scanImage(page));
+    const doc = await PDFLib.PDFDocument.create();
+    for (const p of done){ const k = 841.89 / Math.max(p.w, p.h), size = [p.w * k, p.h * k]; doc.addPage(size).drawImage(await doc.embedJpg(p.bytes), { x: 0, y: 0, width: size[0], height: size[1] }); }
+    const d = new Date(), two = x => String(x).padStart(2, '0');
+    await openBytes(await doc.save(), `סריקה ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.pdf`);
+    S.dirty = true; S.savedLen = -1; updateQuick();   // exists only here until it is saved
+  });
+  toast('הסריקה מוכנה. כדי שאפשר יהיה לחפש ולהעתיק טקסט, הרץ זיהוי טקסט (OCR).', 'info', 6000);
+}
 
 </script>
 </body>
