@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vGft4NUhCeQz/WpAZbIiaxxPkcqRzvfL2RWDK9VCmE8=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7D63WrzICopu/ABm10AcObtSknHi0cSqGgB7JLOFotE=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PDF סטודיו</title>
@@ -488,6 +488,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.ff:focus-visibl
 .scanview polygon{fill:rgba(47,155,255,.16);stroke:#2f9bff;stroke-width:2.5px;vector-effect:non-scaling-stroke}
 .scandot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:grab;touch-action:none}
 .scandot::before{content:"";position:absolute;inset:11px;border-radius:50%;background:#2f9bff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.6)}
+.scanglass{position:fixed;z-index:5;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 8px 24px rgba(0,0,0,.6);pointer-events:none;box-sizing:border-box}
 .scanside{display:flex;flex-direction:column;gap:12px;width:170px}
 .scanthumb canvas{display:block;max-width:100%;max-height:220px;border-radius:3px;box-shadow:0 0 0 1px #555}
 @media (max-width:760px),(pointer:coarse) and (max-height:500px){
@@ -4315,7 +4316,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.10.1';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -5664,10 +5665,24 @@ function scanPageDialog(page, count){
   const preview = () => { const c = cleanPaper(straighten(tiny, page.quad, 420), page.mode); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'כך ייראה העמוד'); thumb.replaceChildren(c); };
   const draw = () => { poly.setAttribute('points', page.quad.map(p => p.join(',')).join(' ')); dots.forEach((d, i) => { d.style.left = page.quad[i][0] * 100 + '%'; d.style.top = page.quad[i][1] * 100 + '%'; }); };
   const move = (i, x, y) => { const q = page.quad.map(p => [...p]); q[i] = [clamp(x, 0, 1), clamp(y, 0, 1)]; if (!isConvex(q) || quadArea(q) < 0.01) return; page.quad = q; draw(); };
+  // a magnifying glass beside the finger: the exact place of the corner, from the full photo
+  const glass = h('canvas', { class: 'scanglass', 'aria-hidden': 'true' }), SIZE = 132;
+  const look = i => {
+    const r = view.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1), k = clamp(3 * r.width / src.width, 0.5, 2) * dpr, g = glass.getContext('2d'), n = SIZE * dpr;
+    const px = p => [p[0] * src.width, p[1] * src.height], [cx, cy] = px(page.quad[i]), at = p => [(p[0] - cx) * k + n / 2, (p[1] - cy) * k + n / 2];
+    if (glass.width !== Math.round(n)) glass.width = glass.height = Math.round(n);
+    g.fillStyle = '#111'; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high'; g.drawImage(src, n / 2 - cx * k, n / 2 - cy * k, src.width * k, src.height * k);
+    g.strokeStyle = '#2f9bff'; g.lineWidth = 1.5 * dpr; g.beginPath(); for (const j of [i + 3, i + 1]){ g.moveTo(n / 2, n / 2); g.lineTo(...at(px(page.quad[j % 4]))); } g.stroke();
+    for (const [w, c] of [[3, '#000'], [1.2, '#fff']]){ g.strokeStyle = c; g.lineWidth = w * dpr; g.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ g.moveTo(n / 2 + a * 4 * dpr, n / 2 + b * 4 * dpr); g.lineTo(n / 2 + a * 13 * dpr, n / 2 + b * 13 * dpr); } g.stroke(); }
+    // above the finger; near the top of the screen: beside it, on the side with more room
+    const x = r.left + page.quad[i][0] * r.width, y = r.top + page.quad[i][1] * r.height, up = y - SIZE - 44 >= 6;
+    glass.style.left = clamp(up ? x - SIZE / 2 : x > innerWidth / 2 ? x - SIZE - 44 : x + 44, 6, innerWidth - SIZE - 6) + 'px'; glass.style.top = clamp(up ? y - SIZE - 44 : y - SIZE / 2, 6, innerHeight - SIZE - 6) + 'px';
+    if (!glass.isConnected) view.closest('.modal-bg')?.append(glass);
+  };
   const dots = names.map((name, i) => h('button', { class: 'scandot', 'aria-label': name + '. אפשר להזיז עם החצים', onpointerdown: e => {
-    e.preventDefault(); const el = e.currentTarget, r = view.getBoundingClientRect(), dx = e.clientX - (r.left + page.quad[i][0] * r.width), dy = e.clientY - (r.top + page.quad[i][1] * r.height); el.setPointerCapture(e.pointerId); el.focus();
-    el.onpointermove = m => move(i, (m.clientX - dx - r.left) / r.width, (m.clientY - dy - r.top) / r.height); el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; preview(); };
-  }, onkeydown: e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); const k = e.shiftKey ? 0.03 : 0.005; move(i, page.quad[i][0] + d[0] * k, page.quad[i][1] + d[1] * k); preview(); } }));
+    e.preventDefault(); const el = e.currentTarget, r = view.getBoundingClientRect(), dx = e.clientX - (r.left + page.quad[i][0] * r.width), dy = e.clientY - (r.top + page.quad[i][1] * r.height); try { el.setPointerCapture(e.pointerId); } catch {} el.focus(); look(i);
+    el.onpointermove = m => { move(i, (m.clientX - dx - r.left) / r.width, (m.clientY - dy - r.top) / r.height); look(i); }; el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; glass.remove(); preview(); };
+  }, onkeydown: e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); const k = e.shiftKey ? 0.03 : 0.005; move(i, page.quad[i][0] + d[0] * k, page.quad[i][1] + d[1] * k); look(i); preview(); }, onblur: () => glass.remove() }));
   view.append(pic, svg, ...dots); draw(); preview();
   const mode = h('select', { class: 'inp', onchange: e => { page.mode = e.target.value; preview(); } }, Object.entries(SCAN.MODES).map(([k, t]) => h('option', { value: k, selected: k === page.mode }, t)));
   const shoot = v => () => { page.next = pickPhoto(); return v; };   // the camera opens only straight from a click
