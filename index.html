@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SEjkdl2ZdxjMaw5w00Z0OCYuFnC/ZNKVeW5+L6K+f+M=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ApYA2hbtj42XEeUszMlcQ/Fwk8WjmOJWLKdyIus6o1A=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PDF סטודיו</title>
@@ -25,7 +25,10 @@ button{cursor:pointer}
 ::-webkit-scrollbar-thumb{background:#555;border-radius:6px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
 
-body{display:grid;grid-template-rows:40px 50px 1fr}
+body{display:grid;grid-template-rows:40px 50px 1fr;grid-template-columns:minmax(0,1fr)}
+#topbar>*,#navbar>*{flex-shrink:0}
+#navTabs button{white-space:nowrap}
+#topbar,#navbar,#main{min-width:0}   /* many open documents scroll inside their own row instead of pushing Save off the screen */
 .spacer{flex:1}
 .ico{width:22px;height:22px;flex:none}
 
@@ -53,8 +56,9 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 #navTabs button{background:transparent;border:0;color:#ddd;padding:0 10px;font-size:14.5px;height:100%;border-bottom:2px solid transparent;border-top:2px solid transparent}
 #navTabs button:hover{color:#fff}
 #navTabs button.on{border-bottom-color:#fff;color:#fff;font-weight:600}
-#findBox{position:relative;display:flex;align-items:center}
+#navbar>#findBox{position:relative;display:flex;align-items:center;min-width:0;flex:0 1 auto}
 #findInput{background:transparent;border:1px solid transparent;border-radius:6px;height:32px;width:220px;padding:0 10px 0 32px;color:var(--text);font-size:14px}
+@media (max-width:900px){#findInput{width:130px}}
 #findInput::placeholder{color:#ddd}
 #findInput:focus{background:var(--inp);border-color:var(--accent);outline:0}
 #findBox .fi{position:absolute;left:8px;display:flex;pointer-events:none;color:#ddd}
@@ -126,7 +130,8 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 #pageacts button:hover{background:#3d3d3d}
 #statusMsg{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(18,18,18,.9);color:#eee;padding:6px 14px;border-radius:16px;font-size:12.5px;z-index:20;pointer-events:none;white-space:nowrap}
 #statusMsg:empty{display:none}
-.flyout{position:fixed;z-index:95;background:#2f2f2f;border:1px solid #474747;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:4px;display:flex;flex-direction:column;gap:2px;min-width:190px}
+.flyout{position:fixed;z-index:95;background:#2f2f2f;border:1px solid #474747;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:4px;display:flex;flex-direction:column;gap:2px;min-width:190px;max-width:calc(100vw - 8px);max-height:calc(100dvh - 8px);overflow-y:auto}
+.flyout>*{flex:none}
 .flyout button{display:flex;align-items:center;gap:10px;background:transparent;border:0;border-radius:6px;padding:7px 10px;text-align:start;color:var(--text);font-size:13.5px}
 .flyout button:hover{background:var(--hover)}
 .flyout button.on{background:var(--accent-weak)}
@@ -157,7 +162,10 @@ body{display:grid;grid-template-rows:40px 50px 1fr}
 #sideBody{flex:1;overflow:auto;padding:6px 12px 12px}
 
 /* text layer (pdf.js) */
-.textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:1;direction:ltr}
+.textLayer{position:absolute;inset:0 auto auto 0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:1;direction:ltr}
+.textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}   /* pages with /Rotate */
+.textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
 .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
 .textLayer span.markedContent{top:0;height:0}
 .textLayer ::selection{background:rgba(0,80,255,.28)}
@@ -192,7 +200,7 @@ svg.an-svg .hit{pointer-events:stroke;stroke:transparent}
 @keyframes flash{0%,60%{opacity:1}100%{opacity:0}}
 
 /* form fields */
-.ff{position:absolute;border:0;background:rgba(30,140,245,.10);padding:0 3px;outline:none;margin:0;border-bottom:1px solid rgba(30,140,245,.35)}
+.ff{color:#111;color-scheme:light;position:absolute;border:0;background:rgba(30,140,245,.10);padding:0 3px;outline:none;margin:0;border-bottom:1px solid rgba(30,140,245,.35)}
 .ff:focus{background:rgba(30,140,245,.18);outline:1.5px solid var(--accent)}
 textarea.ff{resize:none;line-height:1.2;padding-top:2px}
 input.ff[type=checkbox],input.ff[type=radio]{accent-color:var(--accent);background:transparent;border:0;cursor:pointer}
@@ -254,6 +262,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .org-card{width:170px;background:#fff;border-radius:9px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.18);border:2px solid transparent;position:relative;user-select:none}
 .org-card.sel{border-color:var(--accent);background:#eef7ff}
 .org-card.dragover-before{box-shadow:6px 0 0 -2px var(--accent)}
+.org-card.dragover-after{box-shadow:-6px 0 0 -2px var(--accent)}
 .org-card .tc{height:190px;display:flex;align-items:center;justify-content:center}
 .org-card canvas{max-width:100%;max-height:190px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .org-card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px}
@@ -331,7 +340,7 @@ hr.sep{border-top-color:var(--line)}
 .note-pop{color:#222}
 .note-pop .inp{background:#fff;color:#222;border-color:#e6d27a}
 .note-pop .btn{background:#fff;color:#222;border-color:#d6c46a}
-.note-pop .btn.primary{background:var(--accent);color:#fff}
+.note-pop .btn.primary{background:#1267b8;color:#fff}
 .toast{background:#3a3a3a;border:1px solid #555}
 #welcome{background:var(--canvas)}
 
@@ -344,7 +353,7 @@ hr.sep{border-top-color:var(--line)}
 .about-logo{display:block;height:58px;width:auto;margin:0 auto 14px}
 
 /* document tabs */
-#docTabs{display:flex;align-items:stretch;height:40px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
+#topbar>#docTabs{display:flex;align-items:stretch;height:40px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
 #docTabs::-webkit-scrollbar{display:none}
 .docTab{display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;max-width:220px;min-width:90px;cursor:pointer;color:#aab;border-inline-end:1px solid #333;background:transparent;position:relative}
 .docTab:hover{background:#262626;color:#ddd}
@@ -389,13 +398,21 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.ff:focus-visibl
 
 /* small screens: everything fits, nothing is cut off */
 .modal{min-width:min(380px,94vw)}
-@media (max-width:760px){
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){   /* also a phone held sideways; the same condition as isPhone() */
+  #tpScroll{display:flex;flex-direction:column}
+  #props{order:-1}   /* the actions of the selected item (delete, colour…) come first */
+  #props:not(:empty){border-top:0;margin-top:0;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:8px}
+  #statusMsg{white-space:normal;width:max-content;max-width:calc(100% - 24px);text-align:center;bottom:72px}
+  #tpHead button,#spClose{min-width:40px;min-height:40px}
+  .org-card .acts button{width:32px;height:34px}
+  .org-card input[type=checkbox]{width:24px;height:24px}
+  .modal input[type=checkbox]{width:20px;height:20px;flex:none}
   :root{--railH:calc(54px + env(safe-area-inset-bottom))}
   html,body{height:100dvh}
   body{grid-template-rows:calc(44px + env(safe-area-inset-top)) 44px minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
   #topbar,#navbar,#main,#docTabs{min-width:0}
   #pages{padding:12px 10px 90px}
-  #findBox{display:none}
+  #navbar>#findBox{display:none}
   .modal .mb{overflow:auto}
   /* top bar: icons only, the open document gets the room */
   #topbar{gap:2px;padding:env(safe-area-inset-top) 4px 0}
@@ -406,12 +423,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.ff:focus-visibl
   .brand .logo{display:none}
   .brand .by{border:0;margin:0;padding:0}
   .brand .by img{height:20px}
-  #docTabs{flex:1 1 auto}
-  .docTab{min-width:0;max-width:none;flex:1 1 0}
+  #topbar>#docTabs{flex:1 1 auto}
+  .docTab{min-width:120px;max-width:none;flex:1 0 120px}
   #docTabs:not([hidden]) ~ .spacer{display:none}
   /* tab row: the tabs scroll sideways; undo, redo and Save stay in view (Open, Save as and Print are in the menu) */
   #navbar{padding:0 4px;gap:2px}
-  #navTabs{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  #navbar>#navTabs{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
   #navTabs::-webkit-scrollbar{display:none}
   #navTabs button{padding:0 9px;white-space:nowrap;flex:none;font-size:14px}
   #navbar > .spacer{display:none}
@@ -618,11 +635,15 @@ function s(tag, attrs, ...kids){
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const isPhone = () => matchMedia('(max-width: 760px)').matches;   // same width as the phone layout in styles.css
+const isPhone = () => matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)').matches;   // same condition as the phone layout in styles.css
+/** a count in words: countOf(1, 'עמוד אחד', 'עמודים') */
+const countOf = (n, one, many) => n === 1 ? one : `${n} ${many}`;
 /** deep copy of plain data; strings (e.g. images as data URLs) are shared, not copied */
 const clone = o => Array.isArray(o) ? o.map(clone)
   : o && typeof o === 'object' && Object.getPrototypeOf(o) === Object.prototype ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, clone(v)])) : o;
 
+/** the same plain data? (large strings are usually the very same string, so this is quick) */
+const sameData = (a, b) => a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object' && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => sameData(a[k], b[k])));
 function download(bytes, name, mime = 'application/pdf'){
   const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes], { type: mime }));
   const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
@@ -711,7 +732,7 @@ function parseRanges(str, max){
   const out = new Set();
   for (const part of String(str).split(/[,،\s]+/).filter(Boolean)){
     const m = part.match(/^(\d*)\s*-\s*(\d*)$/);
-    if (m){ const a = m[1] ? +m[1] : 1, b = m[2] ? +m[2] : max; for (let i = a; i <= b; i++) if (i >= 1 && i <= max) out.add(i - 1); }
+    if (m){ const a = m[1] ? +m[1] : 1, b = m[2] ? +m[2] : max; for (let i = Math.max(1, a); i <= Math.min(b, max); i++) out.add(i - 1); }
     else if (/^\d+$/.test(part)){ const n = +part; if (n >= 1 && n <= max) out.add(n - 1); }
   }
   return [...out].sort((a, b) => a - b);
@@ -969,7 +990,7 @@ async function ensureFont(info){
 
 /* ---------- font manager ---------- */
 function fontsDialog(){
-  const list = h('div', { class: 'list', style: { width: '460px' } });
+  const list = h('div', { class: 'list', style: { width: '460px', maxWidth: '100%' } });
   const src = { builtin: 'מובנה', download: 'הורד מ-Google Fonts', local: 'מהמחשב', custom: 'נוסף מקובץ' };
   const render = () => {
     list.innerHTML = '';
@@ -997,6 +1018,7 @@ function fontsDialog(){
 const RTL_RE = /[֐-׿؀-ۿ܀-ࣿיִ-﷿ﹰ-﻿]/;
 const hasRTL = s => RTL_RE.test(s || '');
 function baseDir(text){
+  const mark = /^\s*([\u200e\u200f])/.exec(text || ''); if (mark) return mark[1] === '\u200f' ? 'rtl' : 'ltr';   // direction marks
   const m = String(text || '').match(/[A-Za-zÀ-ɏͰ-ӿ֐-׿؀-ۿיִ-﷿]/);
   return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';
 }
@@ -1013,6 +1035,16 @@ function visualLine(line, dir){
     chars.splice(start, rev.length, ...rev);
   }
   return chars.join('');
+}
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/;
+/** the opposite of visualLine: glyphs as drawn from left to right -> logical order; null when no reading gives this line */
+function logicalLine(vis){
+  const n = re => (vis.match(re) || []).length;
+  for (const dir of n(/[A-Za-z]/g) > 2 * n(/[\u0590-\u08ff]/g) ? ['ltr', 'rtl'] : ['rtl', 'ltr']){
+    const s = visualLine(vis, dir);   // reordering twice gives the original order in almost every line; checked here
+    if (visualLine(s, dir) === vis) return baseDir(s) === dir ? s : (dir === 'rtl' ? '\u200f' : '\u200e') + s;
+  }
+  return null;
 }
 /** Greedy word wrap in logical order. measure(str) -> width */
 function wrapText(text, maxWidth, measure){
@@ -1071,6 +1103,7 @@ function snapshot(){
 function dropLastSnapshot(){ S.undo.pop(); updateQuick(); }
 async function restore(st){
   const bytesChanged = st.bytes !== S.bytes;
+  formEditStarted = null;   // typing on in the same field is a new step
   S.annots = st.annots; S.formValues = st.formValues; S.sel = null; S.dirty = S.undo.length !== S.savedLen;
   if (bytesChanged){ S.bytes = st.bytes; await reloadPdf(true); }
   else { renderAllAnnots(); syncFormInputs(); }
@@ -1141,6 +1174,7 @@ function renderDocTabs(){
       h('span', { class: 'dn' }, dirty ? h('b', { class: 'dot' }, '●') : '', name),
       h('button', { class: 'dx', title: 'סגירת המסמך', 'aria-label': 'סגירת ' + name, tabindex: -1, onclick: e => { e.stopPropagation(); closeDoc(i); } }, '×')));
   });
+  const on = box.children[curDoc]; if (on && box.scrollWidth > box.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   box.hidden = !DOCS.length; box.setAttribute('role', 'tablist');
 }
 
@@ -1166,12 +1200,13 @@ async function openBytesNow(bytes, name, handle){
   document.title = S.fileName + ' · PDF סטודיו';
   setZoom('fitw');
   updateQuick(); renderProps();
-  S.encrypted = isEncryptedBytes(bytes);
+  S.encrypted = await isReallyEncrypted(bytes);
   if (S.encrypted) encryptedNotice();
   else if (isSignedBytes(bytes)) toast('המסמך חתום דיגיטלית. כל שינוי ושמירה יבטלו את תוקף החתימה הדיגיטלית (התוכן עצמו יישמר).', 'err', 9000);
 }
 
 let loadGen = 0;
+const MAX_PAGES = 15000;   // a tiny file can list the same page a million times and freeze the browser
 /** (re)loads S.bytes into pdf.js. Pages are read in parallel batches; a load that was overtaken by a newer one
     closes its own document and leaves the screen alone. */
 async function reloadPdf(keepScroll, changed = null){   // changed: only these pages differ (see byteOp)
@@ -1191,6 +1226,7 @@ async function reloadPdf(keepScroll, changed = null){   // changed: only these p
   const stale = () => { if (gen === loadGen) return false; pdf.destroy().catch(() => {}); return true; };
   if (stale()) return;
   try {
+    if (pdf.numPages > MAX_PAGES) throw new Error(`במסמך יש ${pdf.numPages.toLocaleString('he-IL')} עמודים, יותר ממה שהאפליקציה יכולה להציג (עד ${MAX_PAGES.toLocaleString('he-IL')}).`);
     const n = pdf.numPages, vps = new Array(n), widgets = Array.from({ length: n }, () => []);
     // the other pages are the same as before: their sizes and form fields are kept, not read again
     const only = changed && S.vps.length === n ? new Set(changed) : null;
@@ -1212,15 +1248,17 @@ async function reloadPdf(keepScroll, changed = null){   // changed: only these p
     const inPlace = only && S.pageEls.length === n && [...only].every(i => vps[i].width === S.vps[i]?.width && vps[i].height === S.vps[i]?.height);
     S.pdf = pdf; S.vps = vps; S.formWidgets = widgets;
     if (only) for (const i of only) S.textCache[i] = undefined; else S.textCache = [];
-    if (inPlace){ redrawPages(only); refreshSide(false, only); return; }
+    if (inPlace){ redrawPages(only); refreshSide(false, only); refreshOrganizer(); return; }
   } catch (e){ pdf.destroy().catch(() => {}); throw e; }
   S.curPage = clamp(S.curPage, 0, S.pdf.numPages - 1);
   $('#pgCount').textContent = S.pdf.numPages;
   $('#pgInput').max = S.pdf.numPages;
   buildPages();
   if (keepScroll) v.scrollTop = ratio * v.scrollHeight;
-  refreshSide();
+  refreshSide(); refreshOrganizer();
 }
+/** the page organizer always shows the pages as they are now (also after undo) */
+function refreshOrganizer(){ if (!$('#organizer').hidden){ ORG.sel.clear(); renderOrganizer(); } }
 
 /** after a change to some pages only: those pages, and any page whose drawing was cut short by the reload, are drawn again */
 function redrawPages(changed){
@@ -1358,8 +1396,8 @@ function pageAtPoint(x, y){
   return -1;
 }
 /** render a page to a canvas at a given scale (used for thumbnails, export, redaction) */
-async function renderToCanvas(i, scale, withForms = true){
-  const page = await S.pdf.getPage(i + 1);
+async function renderToCanvas(i, scale, withForms = true, pdf = S.pdf){
+  const page = await pdf.getPage(i + 1);
   let vp = page.getViewport({ scale });
   const MAXPX = 16e6;   // larger canvases fail in Safari and on phones: very large pages are drawn at a lower resolution
   if (vp.width * vp.height > MAXPX) vp = page.getViewport({ scale: scale * Math.sqrt(MAXPX / (vp.width * vp.height)) });
@@ -1548,7 +1586,13 @@ function startEditText(id, selectAll = false, undoIfSame = undefined){
   el.focus();
   const r = document.createRange(); r.selectNodeContents(el); if (!selectAll) r.collapse(false);
   const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-  el.addEventListener('input', () => { a.h = el.offsetHeight; el.style.textAlign = textAlignOf({ ...a, text: el.innerText }); });
+  el.addEventListener('input', () => {
+    if (a.grow){   // an edited line of the page stays one line: the box widens, up to the edge of the page
+      el.style.width = 'max-content'; const right = textAlignOf(a) === 'right', w = Math.min(Math.max(a.w, el.offsetWidth + 2), (right ? a.x + a.w : S.vps[a.page].width - a.x) - 4);
+      if (w > a.w){ if (right) a.x += a.w - w; a.w = w; }
+      el.style.width = a.w + 'px'; el.style.left = a.x + 'px';
+    }
+    a.h = el.offsetHeight; el.style.textAlign = textAlignOf({ ...a, text: el.innerText }); });
   el.addEventListener('keydown', e => { if (e.key === 'Escape'){ e.preventDefault(); el.blur(); } if (!(e.ctrlKey || e.metaKey)) e.stopPropagation(); });
   const before = a.text;
   el.addEventListener('blur', () => { finishEditText(a, el);
@@ -1584,10 +1628,10 @@ function setTool(t){
   if (TOOL_STYLE[t]) Object.assign(S.style, TOOL_STYLE[t]);
   renderProps();
   const hints = {
-    highlight: 'סמן טקסט בעכבר כדי להדגיש אותו', underline: 'סמן טקסט כדי להוסיף קו תחתון', strike: 'סמן טקסט כדי למתוח עליו קו',
+    highlight: 'גרור על טקסט כדי להדגיש אותו', underline: 'סמן טקסט כדי להוסיף קו תחתון', strike: 'סמן טקסט כדי למתוח עליו קו',
     text: 'לחץ במקום כלשהו בעמוד כדי להקליד טקסט', edittext: 'לחץ על שורת טקסט קיימת כדי לערוך אותה',
     note: 'לחץ כדי להוסיף הערה דביקה', stamp: 'לחץ כדי להטביע חותמת', ink: 'צייר בחופשיות על העמוד',
-    whiteout: 'גרור מלבן כדי לכסות תוכן בלבן. התוכן נשאר בקובץ עד שמסירים אותו לצמיתות (תוצע לך האפשרות בשמירה)', redact: 'סמן אזורים להשחרה ואז לחץ "החל השחרות"', hand: 'גרור כדי לגלול',
+    whiteout: 'גרור מלבן כדי לכסות תוכן בלבן. התוכן נשאר בקובץ עד שמסירים אותו לצמיתות (תוצע לך האפשרות בשמירה)', redact: 'סמן אזורים להשחרה ואז לחץ "החלת ההשחרות"', hand: 'גרור כדי לגלול',
   };
   status(hints[t] || '');
 }
@@ -1645,7 +1689,8 @@ function initPinch(){
   const mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
   v.addEventListener('touchstart', e => {
-    if (e.touches.length !== 2 || !S.pdf || !['select', 'hand'].includes(S.tool)) return;   // other tools draw with the finger
+    if (e.touches.length !== 2 || !S.pdf) return;
+    cancelDraw?.();   // the first finger may have started to draw: two fingers always zoom
     const pg = $('#pages'), r = pg.getBoundingClientRect(), m = mid(e.touches);
     p = { d: dist(e.touches), z: S.zoom, k: 1, ox: m.x - r.left, oy: m.y - r.top, m };
     pg.style.transformOrigin = p.ox + 'px ' + p.oy + 'px';
@@ -1664,7 +1709,7 @@ function initPinch(){
 }
 
 function onPointerDown(e){
-  if (e.button !== 0 || !S.pdf) return;
+  if (e.button !== 0 || !S.pdf || (e.pointerType === 'touch' && !e.isPrimary)) return;   // a second finger belongs to the zoom
   const pageEl = e.target.closest('.page');
   if (S.tool === 'hand'){ return startPan(e); }
   if (!pageEl) { if (S.tool === 'select') selectAnnot(null); return; }
@@ -1672,7 +1717,25 @@ function onPointerDown(e){
   if (S.curPage !== i){ S.curPage = i; markCurrentPage(); }
   if (e.target.closest('.an-text.editing')) return;
   if (S.tool === 'select') return selectDown(e, i);
+  if (TEXT_MARKUP.has(S.tool) && e.pointerType === 'touch') return touchSelect(e);
   if (DRAW_TOOLS.has(S.tool)){ e.preventDefault(); return drawDown(e, i); }
+}
+
+let cancelDraw = null;   // drops the shape being drawn right now
+/** a finger does not select text by dragging as a mouse does: select from where it touched to where it is now
+    (onTextMarkupUp marks the selection when it lifts) */
+function touchSelect(e){
+  const caret = ev => {
+    const p = document.caretPositionFromPoint?.(ev.clientX, ev.clientY), r = p ? null : document.caretRangeFromPoint?.(ev.clientX, ev.clientY);
+    const node = p ? p.offsetNode : r?.startContainer, at = p ? p.offset : r?.startOffset;
+    return node?.parentElement?.closest('.textLayer') ? [node, at] : null;
+  };
+  e.preventDefault(); getSelection().removeAllRanges();
+  let from = caret(e);
+  const mv = ev => { const to = caret(ev); if (!to) return; from ||= to; getSelection().setBaseAndExtent(...from, ...to); };
+  const stop = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); cancelDraw = null; };
+  addEventListener('pointermove', mv); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+  cancelDraw = () => { stop(); getSelection().removeAllRanges(); };
 }
 
 function startPan(e){
@@ -1729,14 +1792,23 @@ function selectDown(e, i){
       let movedNote = false;
       const orig = clone(t);
       drag(e, i, (dx, dy) => { movedNote = true; Object.assign(t, clone(orig)); moveAnnot(t, dx, dy); renderAnnotsSoon(i); },
-        () => { if (!movedNote) openNotePopup(t); });
+        (moved, ev) => { if (!movedNote) openNotePopup(t); else { dropOnPage(t, i, ev); refreshSide(); } });
       return;
     }
     const orig = clone(t);
-    drag(e, i, (dx, dy) => { Object.assign(t, clone(orig)); moveAnnot(t, dx, dy); renderAnnotsSoon(i); }, moved => { if (moved) refreshSide(); });
+    drag(e, i, (dx, dy) => { Object.assign(t, clone(orig)); moveAnnot(t, dx, dy); renderAnnotsSoon(i); }, (moved, ev) => { if (moved){ dropOnPage(t, i, ev); refreshSide(); } });
     return;
   }
   if (S.sel) selectAnnot(null);
+}
+
+/** the end of a drag: an item belongs to the page it was dropped on, and a corner of it always stays on that page */
+function dropOnPage(a, i, ev){
+  const j = ev ? pageAtPoint(ev.clientX, ev.clientY) : -1;
+  if (j >= 0 && j !== i){ const p = pagePoint(ev, i), q = pagePoint(ev, j); moveAnnot(a, q.x - p.x, q.y - p.y); a.page = j; }
+  const b = bbox(a), vp = S.vps[a.page], keep = 12, into = (from, size, max) => clamp(from, Math.min(0, keep - size), Math.max(0, max - keep)) - from;
+  moveAnnot(a, into(b.x, b.w, vp.width), into(b.y, b.h, vp.height));
+  renderAnnots(i); if (a.page !== i) renderAnnots(a.page);
 }
 
 function drawDown(e, i){
@@ -1762,7 +1834,7 @@ function drawDown(e, i){
     setTool('select');
     return;
   }
-  snapshot();
+  const was = { dirty: S.dirty, redo: S.redo, savedLen: S.savedLen }; snapshot();
   let a;
   if (t === 'line' || t === 'arrow') a = { type: t, page: i, x1: p.x, y1: p.y, x2: p.x, y2: p.y, ...styleFor(t) };
   else if (t === 'ink') a = { type: 'ink', page: i, points: [[p.x, p.y]], ...styleFor('ink') };
@@ -1785,12 +1857,14 @@ function drawDown(e, i){
     }
     renderAnnotsSoon(i);
   };
+  const drop = () => { S.annots = S.annots.filter(x => x !== a); dropLastSnapshot(); Object.assign(S, was); updateQuick(); renderAnnots(i); };
+  const stop = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); cancelDraw = null; flushAnnots(); };
+  cancelDraw = () => { stop(); drop(); };
   const up = () => {
-    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    flushAnnots();
+    stop();
     const b = bbox(a);
     const tiny = a.type === 'ink' ? a.points.length < 2 : Math.max(b.w, b.h) < 3;
-    if (tiny){ S.annots = S.annots.filter(x => x !== a); dropLastSnapshot(); renderAnnots(i); return; }
+    if (tiny) return drop();
     renderAnnots(i); refreshSide();
   };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);   // touch: the browser may take over the gesture
@@ -1861,12 +1935,13 @@ async function onClickEditText(e){
     const r = span.getBoundingClientRect(), pr = pageEl.getBoundingClientRect();
     const z = S.zoom;
     const box = { x: (r.left - pr.left) / z, y: (r.top - pr.top) / z, w: r.width / z, h: r.height / z };
-    const fontSize = Math.max(4, Math.round(parseFloat(getComputedStyle(span).fontSize) / z * 10) / 10);
-    const text = span.textContent;
+    const css = getComputedStyle(span), fontSize = Math.max(4, Math.round(parseFloat(css.fontSize) / z * 10) / 10);
+    const m = new DOMMatrix(css.transform), turn = (Math.atan2(m.b, m.a) * 180 / Math.PI + (+span.closest('.textLayer').dataset.mainRotation || 0) + 720) % 360, slanted = turn > 2 && turn < 358;
+    const shown = span.textContent, text = await logicalText(i, shown);
     const col = sampleTextColor(i, box);
     // keep the original font: detect it in the PDF, then find it in the app / on the computer / online
     let font = { font: 'Alef', weight: 400 };
-    const info = await pdfFontInfo(i, box, text).catch(() => null);
+    const info = await pdfFontInfo(i, box, shown).catch(() => null);
     if (info){ font = await ensureFont(info); }
     else if (/serif/i.test(span.style.fontFamily) && !/sans/i.test(span.style.fontFamily)) font = { font: 'David Libre', weight: 400 };
     // real editing: the original letters are removed from the page itself (see 15-textedit.js)
@@ -1886,22 +1961,45 @@ async function onClickEditText(e){
       toast(S.encrypted ? 'המסמך מוצפן, ולכן הטקסט המקורי כוסה בלבן במקום להימחק.'
         : 'הטקסט הזה הוא חלק מתמונה (למשל עמוד סרוק), ולכן הוא כוסה בלבן. הסרה מלאה: "הסרה לצמיתות של אזורים מכוסים".', 'warn');
     }
-    const w = box.w * 1.1 + 12;
-    const a = addAnnot({ type: 'text', page: i, x: box.x - 5, y: box.y - 2 - fontSize * 0.12, w, h: box.h + 4,
-      text, color: col, font: font.font, weight: font.weight, bold: font.weight >= 600, fontSize, align: baseDir(text) === 'rtl' ? 'right' : 'left', opacity: 1, fill: '', ...(cover ? { cover: cover.id } : {}) });
-    if (a.align === 'right'){ a.x = box.x + box.w + 5 - a.w; }
+    let w = box.w * 1.1 + 12, x = box.x - 5, y = box.y - 2 - fontSize * 0.12;
+    if (slanted){   // a text box is always straight: one line, around the middle of the original
+      const vp = S.vps[i]; w = Math.min(vp.width - 8, Math.max(box.w, box.h) * 1.15 + 16);
+      x = clamp(box.x + box.w / 2 - w / 2, 4, Math.max(4, vp.width - w - 4)); y = clamp(box.y + box.h / 2 - fontSize * 0.7, 4, vp.height - fontSize * 1.5);
+      toast('הטקסט המקורי כתוב בזווית. הטקסט החדש נכתב ישר, ואפשר לגרור אותו למקום.', 'warn');
+    }
+    const a = addAnnot({ type: 'text', page: i, x, y, w, h: slanted ? fontSize * 1.25 + 4 : box.h + 4,
+      text, color: col, font: font.font, weight: font.weight, bold: font.weight >= 600, fontSize, align: baseDir(text) === 'rtl' ? 'right' : 'left', opacity: 1, fill: '', grow: true, ...(cover ? { cover: cover.id } : {}) });
+    if (a.align === 'right' && !slanted){ a.x = box.x + box.w + 5 - a.w; }
     setTool('select');
     setTimeout(() => startEditText(a.id), 0);
   } finally { editTextBusy = false; }
+}
+/** the text of a line as it is read. pdf.js guesses it from the drawn order and gets brackets, phone numbers and mixed
+    Hebrew-English lines wrong; when the whole line is drawn by one operator, it is worked out from the glyphs themselves */
+async function logicalText(i, shown){
+  if (!hasRTL(shown)) return shown;
+  const flip = { ')': '(', ']': '[', '}': '{', '»': '«' }, same = s => [...s.normalize('NFKD').replace(/[<>\s]/g, '')].map(c => flip[c] || c).sort().join('');
+  try {
+    const want = same(shown), ops = await (await S.pdf.getPage(i + 1)).getOperatorList();
+    for (let k = 0; k < ops.fnArray.length; k++){
+      if (ops.fnArray[k] !== pdfjsLib.OPS.showText) continue;
+      const vis = ops.argsArray[k][0].filter(g => g?.unicode).map(g => g.unicode).join('').trim();
+      if (vis && same(vis) === want) return logicalLine(vis.normalize('NFKC')) ?? shown;
+    }
+  } catch (e){ console.warn('logicalText', e); }
+  return shown;
 }
 function sampleTextColor(i, box){
   try {
     const c = S.pageEls[i].el.querySelector('canvas'); const ctx = c.getContext('2d', { willReadFrequently: true });
     const sx = c.width / S.vps[i].width;
     const d = ctx.getImageData(Math.max(0, box.x * sx), Math.max(0, box.y * sx), Math.max(1, box.w * sx), Math.max(1, box.h * sx)).data;
-    let best = null, bestL = 765;
-    for (let k = 0; k < d.length; k += 16){ const l = d[k] + d[k + 1] + d[k + 2]; if (d[k + 3] > 200 && l < bestL){ bestL = l; best = [d[k], d[k + 1], d[k + 2]]; } }
-    if (best && bestL < 600) return '#' + best.map(v => v.toString(16).padStart(2, '0')).join('');
+    // the background is the most common colour; the letters are the colour furthest from it
+    const seen = new Map(); for (let k = 0; k < d.length; k += 4){ const q = (d[k] >> 3) << 10 | (d[k + 1] >> 3) << 5 | d[k + 2] >> 3, s = seen.get(q); if (s) s[0]++; else seen.set(q, [1, d[k], d[k + 1], d[k + 2]]); }
+    const bg = [...seen.values()].reduce((a, b) => b[0] > a[0] ? b : a).slice(1);
+    let best = null, far = 0;
+    for (let k = 0; k < d.length; k += 4){ const l = Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]); if (d[k + 3] > 200 && l > far){ far = l; best = [d[k], d[k + 1], d[k + 2]]; } }
+    if (best && far > 90) return '#' + best.map(v => v.toString(16).padStart(2, '0')).join('');
   } catch {}
   return '#000000';
 }
@@ -1986,6 +2084,18 @@ function jpegOrientation(b){
   }
   return 1;
 }
+/** a JPEG without the camera details, place and comments that phones store in it (the colour profile stays) */
+function stripJpegInfo(b){
+  const keep = [b.subarray(0, 2)]; let p = 2;
+  while (p + 4 <= b.length && b[p] === 0xFF && b[p + 1] !== 0xDA){
+    const end = p + 2 + ((b[p + 2] << 8) | b[p + 3]), m = b[p + 1];
+    if (end > b.length || end < p + 4) return b;   // not built as expected: left alone
+    if (!(m === 0xE1 || m === 0xED || m === 0xFE)) keep.push(b.subarray(p, end));   // EXIF + XMP, IPTC, comment
+    p = end;
+  }
+  if (b[p] !== 0xFF) return b;
+  return new Blob([...keep, b.subarray(p)]);
+}
 const MAX_IMAGE_SIDE = 4000;   // keeps files and memory reasonable; ~340 dpi on an A4 page
 /** an image ready for the PDF: PNG or JPEG, upright (EXIF applied), at most MAX_IMAGE_SIDE pixels on its long side */
 async function normalizeImage(dataUrl){
@@ -1995,7 +2105,7 @@ async function normalizeImage(dataUrl){
   if (img.naturalWidth * img.naturalHeight > 100e6) throw new Error('IMAGE_TOO_BIG');   // checked before drawing: decoding a 30000×30000 image would need gigabytes
   const big = Math.max(img.naturalWidth, img.naturalHeight) > MAX_IMAGE_SIDE;
   if (kind === 'png' && !big) return 'data:image/png;base64,' + dataUrl.split(',')[1];
-  if (kind === 'jpeg' && !big && orient === 1) return 'data:image/jpeg;base64,' + dataUrl.split(',')[1];
+  if (kind === 'jpeg' && !big && orient === 1) return readDataUrl(new Blob([stripJpegInfo(bytes)], { type: 'image/jpeg' }));
   // redraw: the browser applies the EXIF rotation when drawing, and we scale down here
   const sc = Math.min(1, MAX_IMAGE_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
   const c = h('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc));
@@ -2018,6 +2128,8 @@ function initKeys(){
     const inField = e.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]');
     const mod = e.ctrlKey || e.metaKey;
     if ($('#modalRoot')?.childElementCount) return;   // a dialog is open: keys belong to it, not to the document behind
+    const orgOpen = !$('#organizer').hidden;
+    if (orgOpen && e.key === 'Escape' && !flyEl){ e.preventDefault(); closeOrganizer(); return; }
     // physical keys (e.code), so shortcuts also work while the keyboard is set to Hebrew
     const code = e.code || '';
     const k = /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : /^(Digit|Numpad)[0-9]$/.test(code) ? code.slice(-1)
@@ -2032,6 +2144,7 @@ function initKeys(){
     if (inField) return;
     if (mod && k === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && k === 'y'){ e.preventDefault(); redo(); return; }
+    if (orgOpen) return;   // the page organizer covers the document: nothing behind it reacts to keys
     const a = selAnnot();
     if (mod && k === 'c' && a){ clipboardAnnot = clone(a); return; }
     if (mod && k === 'd' && a){ e.preventDefault(); duplicateAnnot(a); return; }
@@ -2051,7 +2164,7 @@ function initKeys(){
   });
 }
 function duplicateAnnot(a){
-  snapshot(); const c = clone(a); c.id = uid(); moveAnnot(c, 12, 12); addAnnot(c);
+  snapshot(); const c = clone(a); c.id = uid(); delete c.cover; moveAnnot(c, 12, 12); addAnnot(c);
 }
 function pasteAnnot(){
   snapshot(); const c = clone(clipboardAnnot); c.id = uid(); c.page = S.curPage; moveAnnot(c, 12, 12);
@@ -2075,17 +2188,41 @@ async function loadLibDoc(bytes){
 }
 /* A FontSet is an ordered list of embedded fonts: the chosen font (possibly split into Hebrew/Latin
    parts) followed by Alef as a fallback. Text is cut into runs, each drawn with the first font that
-   has the glyph, so nothing is ever drawn as an empty box. */
+   has the glyph. Characters that none of them has (Russian, Arabic, emoji…) are drawn as a small picture with
+   the browser's own fonts, so nothing is ever drawn as an empty box. */
+class PictureFont {
+  constructor(css){ this.css = css; this.made = new Map(); }
+  ctx(size, k = 1){ const c = document.createElement('canvas').getContext('2d'); c.font = this.css(size * k); return c; }
+  logical(t){ return hasRTL(t) ? visualLine(t, 'rtl') : t; }   // the browser orders and joins the letters itself
+  widthOfTextAtSize(t, size){ return this.ctx(size).measureText(this.logical(t)).width; }
+  draw(page, vp, t, size, color, opacity, o, along){   // o: start of the baseline, along: direction of the text (page units)
+    const K = 5, pad = size * 0.3, w = this.widthOfTextAtSize(t, size) + pad * 2, up = size * 1.2, hh = size * 1.7, doc = page.doc, N = PDFLib.PDFName.of;
+    const css = `rgb(${[color.red, color.green, color.blue].map(v => Math.round(v * 255)).join(' ')} / ${opacity})`, key = [t, size, css].join('|');
+    let ref = this.made.get(key);
+    if (!ref){
+      const k = Math.min(K, 4000 / w), c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(hh * k);
+      const x = c.getContext('2d'); x.font = this.css(size * k); x.direction = hasRTL(t) ? 'rtl' : 'ltr'; x.textAlign = 'left'; x.fillStyle = css; x.fillText(this.logical(t), pad * k, up * k);
+      const d = x.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, rgb = new Uint8Array(n * 3), alpha = new Uint8Array(n);
+      for (let p = 0; p < n; p++){ rgb[p * 3] = d[p * 4]; rgb[p * 3 + 1] = d[p * 4 + 1]; rgb[p * 3 + 2] = d[p * 4 + 2]; alpha[p] = d[p * 4 + 3]; }
+      const img = (bytes, cs, more) => doc.context.register(doc.context.flateStream(bytes, { Type: 'XObject', Subtype: 'Image', Width: c.width, Height: c.height, ColorSpace: cs, BitsPerComponent: 8, ...more }));
+      ref = img(rgb, 'DeviceRGB', { SMask: img(alpha, 'DeviceGray') }); this.made.set(key, ref);
+    }
+    const p = (a, b) => PT(vp, o.x + along.x * a - along.y * b, o.y + along.y * a + along.x * b);   // a along the text, b below the baseline
+    const p0 = p(-pad, hh - up), p1 = p(w - pad, hh - up), p2 = p(-pad, -up), name = page.node.newXObject('PSPic', ref);
+    page.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(p1.x - p0.x, p1.y - p0.y, p2.x - p0.x, p2.y - p0.y, p0.x, p0.y), PDFLib.drawObject(name), PDFLib.popGraphicsState());
+  }
+}
 class FontSet {
-  constructor(fonts){ this.fonts = fonts; this.primary = fonts[0]; }
+  constructor(fonts, css = size => `${size}px Arial, sans-serif`){ this.fonts = fonts; this.primary = fonts[0]; this.picture = new PictureFont(css); }
   covers(f, ch){ const cp = ch.codePointAt(0); if (cp < 0x20) return true; try { return f.embedder.font.hasGlyphForCodePoint(cp); } catch { return true; } }
   runs(vis){
     const out = [];
     for (const ch of vis){
       const last = out[out.length - 1];
+      if (INVISIBLE.test(ch)){ if (last?.font === this.picture) last.text += ch; continue; }   // direction marks, zero-width spaces
       let f;
-      if (last && (/\p{M}/u.test(ch) || (/\s/.test(ch) && this.covers(last.font, ch)))) f = last.font;
-      else f = this.fonts.find(x => this.covers(x, ch)) || this.primary;
+      if (last && (/\p{M}/u.test(ch) || (/\s/.test(ch) && (last.font === this.picture || this.covers(last.font, ch))))) f = last.font;
+      else f = this.fonts.find(x => this.covers(x, ch)) || this.picture;
       if (last && last.font === f) last.text += ch; else out.push({ font: f, text: ch });
     }
     return out;
@@ -2101,7 +2238,7 @@ function fontGetter(doc){
     const parts = [...fontParts(name, w)];
     if (name !== 'Alef') parts.push(...fontParts('Alef', w >= 600 ? 700 : 400));
     const fonts = []; for (const p of parts) fonts.push(await embed(p.bytes));
-    return new FontSet(fonts);
+    return new FontSet(fonts, size => `${w} ${size}px '${name}', Arial, sans-serif`);
   };
 }
 /** fontkit detects Hebrew script and reverses + mirrors the run by itself. We already hand it text in
@@ -2139,7 +2276,8 @@ function drawLine(page, vp, font, text, size, x, baseY, opts){
   let cx = x;
   for (const r of asSet(font).runs(vis)){
     const o = PT(vp, cx, baseY);
-    if (r.text.trim()) page.drawText(r.text, { x: o.x, y: o.y, size, font: r.font, color: opts.color, opacity: opts.opacity ?? 1, rotate: rot });
+    if (r.font instanceof PictureFont) r.font.draw(page, vp, r.text, size, opts.color, opts.opacity ?? 1, { x: cx, y: baseY }, { x: 1, y: 0 });
+    else if (r.text.trim()) page.drawText(r.text, { x: o.x, y: o.y, size, font: r.font, color: opts.color, opacity: opts.opacity ?? 1, rotate: rot });
     cx += r.font.widthOfTextAtSize(r.text, size);
   }
 }
@@ -2246,26 +2384,41 @@ async function drawAnnot(doc, page, vp, a, getFont, imgCache){
   }
 }
 
+/** a page whose unit is not 1/72 inch (/UserUnit, large drawings): positions are already converted by the viewport,
+    sizes have to be converted too */
+function unitPage(page){
+  const u = page.node.lookup(PDFLib.PDFName.of('UserUnit'))?.asNumber?.() || 1;
+  if (u === 1) return page;
+  const SIZES = ['size', 'width', 'height', 'xScale', 'yScale', 'borderWidth', 'thickness'];
+  return new Proxy(page, { get(t, k){
+    const v = t[k];
+    if (typeof v !== 'function') return v;
+    if (!/^draw(Text|Rectangle|Ellipse|Line|Image)$/.test(String(k))) return v.bind(t);
+    return (...args) => { const o = { ...args.pop() }; for (const s of SIZES) if (typeof o[s] === 'number') o[s] /= u; return v.call(t, ...args, o); };
+  } });
+}
 /** Builds the final PDF bytes: base document + edits + form values. `only` filters which annotations to write. */
 async function buildPdf({ only = null, forms = true, includeRedact = true } = {}){
-  const doc = await loadLibDoc(S.bytes);
+  const st = stateCopy(), vps = S.vps;   // what is written is the state at this moment, also when the user keeps editing meanwhile
+  buildPdf.state = { ...st, undoLen: S.undo.length };
+  const doc = await loadLibDoc(st.bytes);
   const getFont = fontGetter(doc); const imgCache = new Map();
-  const pages = doc.getPages();
-  for (const a of S.annots){
+  const pages = doc.getPages().map(unitPage);
+  for (const a of st.annots){
     if (only && !only(a)) continue;
     if (a.type === 'redact' && !includeRedact) continue;
     const page = pages[a.page]; if (!page) continue;
-    await drawAnnot(doc, page, S.vps[a.page], a, getFont, imgCache);
+    await drawAnnot(doc, page, vps[a.page], a, getFont, imgCache);
   }
-  if (forms) await applyForms(doc, getFont);
+  if (forms) await applyForms(doc, getFont, st.formValues);
   pruneUnreachable(doc);
   return doc.save({ updateFieldAppearances: false });
 }
 
-async function applyForms(doc, getFont){
-  const entries = Object.entries(S.formValues); if (!entries.length) return;
-  const failed = [];
-  const form = doc.getForm(); const font = (await getFont('Alef', 400)).primary;
+async function applyForms(doc, getFont, values = S.formValues){
+  const entries = Object.entries(values); if (!entries.length) return;
+  const failed = [], noGlyph = [];
+  const form = doc.getForm(), set = await getFont('Alef', 400), font = set.primary;
   const N = PDFLib.PDFName.of;
   // other readers must show our appearances (they can't shape Hebrew from the stored value with Helvetica)
   // and, when a field is edited there, use a font that has Hebrew
@@ -2281,12 +2434,15 @@ async function applyForms(doc, getFont){
 
   for (const [name, val] of entries){
     let f; try { f = form.getField(name); } catch { continue; }
+    f.acroField.dict.delete(N('RV'));   // a formatted copy of the previous value
     try {
       if (f instanceof PDFLib.PDFTextField){
         const txt = String(val ?? '');
         const dir = baseDir(txt), rtl = dir === 'rtl';
         let size = daSize(f); if (!size){ size = 10; f.setFontSize(size); }
-        f.setAlignment(rtl ? PDFLib.TextAlignment.Right : PDFLib.TextAlignment.Left);
+        const Al = PDFLib.TextAlignment, al = f.getAlignment();
+        if (rtl && al === Al.Left) f.setAlignment(Al.Right);   // the form's own alignment stays: only Hebrew in a left-aligned field moves
+        if ([...txt].some(ch => ch !== '\n' && !INVISIBLE.test(ch) && !set.covers(font, ch))) noGlyph.push(name);
         let lines = txt.split('\n');
         if (f.isMultiline()){
           // wrap the logical text first, then turn each line into visual order (wrapping visual text puts words on the wrong lines)
@@ -2300,7 +2456,13 @@ async function applyForms(doc, getFont){
         f.updateAppearances(font);
         f.acroField.setValue(PDFLib.PDFHexString.fromText(txt));   // the stored value stays logical (searchable, editable)
         f.acroField.setDefaultAppearance(`/PSAlef ${size} Tf 0 g`);
-      } else if (f instanceof PDFLib.PDFCheckBox){ val ? f.check() : f.uncheck(); }
+      } else if (f instanceof PDFLib.PDFCheckBox){
+        const ws = f.acroField.getWidgets();
+        if (typeof val === 'string' && ws.some(w => onState(w) === val)){   // boxes that share a name: only the one that was ticked
+          for (const w of ws) w.dict.set(N('AS'), N(onState(w) === val ? val : 'Off'));
+          f.acroField.dict.set(N('V'), N(val));
+        } else val ? f.check() : f.uncheck();
+      }
       else if (f instanceof PDFLib.PDFRadioGroup){
         // the value is the widget's state name; set it directly (select() only knows /Opt export strings)
         const st = val ? String(val) : 'Off';
@@ -2319,6 +2481,7 @@ async function applyForms(doc, getFont){
       }
     } catch (e){ console.warn('form field', name, e); failed.push(name); }
   }
+  if (noGlyph.length) toast(`יש תווים שאין להם אות בגופן של הטופס, והם ייראו כריבועים ריקים בשדות: ${noGlyph.slice(0, 5).join(', ')}. אפשר לכתוב אותם בכלי "הוספת טקסט".`, 'err', 9000);
   if (failed.length) toast(`לא ניתן היה לשמור את הערך בשדות: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`, 'err', 8000);
 }
 
@@ -2335,25 +2498,33 @@ async function openFile(){
   if (fs?.length) return openPdfFiles(fs);
 }
 
+const REDACT_FAILED = 'התוכן המסומן לא הוסר, ולכן הקובץ לא נוצר. נסה שוב.';
 async function finalBytes(){
   commitEditing(); closeNotePopup();
   if (S.encrypted){   // pdf-lib can't rewrite it: save as is when nothing changed, otherwise explain
-    if (!S.annots.length && !Object.keys(S.formValues).length) return S.bytes;
-    throw new Error(ENCRYPTED_MSG);
+    if (S.annots.length || Object.keys(S.formValues).length) throw new Error(ENCRYPTED_MSG);
+    if (!fromUpdate.has(S.bytes)) return S.bytes;   // a working copy with earlier versions in it never leaves the app as it is
   }
-  if (S.annots.some(a => a.type === 'redact')){
-    if (confirm('יש אזורים שסומנו להשחרה ועדיין לא הוחלו. להחיל את ההשחרה לפני השמירה?\n(ביטול = שמירה בלי האזורים המסומנים)')) await applyRedactions(true);
+  const marks = S.annots.filter(a => a.type === 'redact').length;
+  if (marks){
+    const choice = await modal('יש אזורים שסומנו להשחרה', h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
+      `${countOf(marks, 'אזור אחד סומן', 'אזורים סומנו')} להשחרה, וההשחרה עדיין לא הוחלה. בלי להחיל אותה, התוכן המסומן נשאר בקובץ גלוי וקריא.`,
+      h('div', { class: 'hint', style: { marginTop: '8px' } }, 'ההחלה מוחקת את התוכן לצמיתות, והופכת את העמודים האלה לתמונה.')),
+      [['החלה ושמירה', 'burn', 'primary'], ['שמירה בלי השחרה', 'skip'], ['ביטול', null]]);
+    if (!choice) throw Object.assign(new Error('cancelled'), { name: 'AbortError' });
+    if (choice === 'burn' && !(await applyRedactions(true))) throw new Error(REDACT_FAILED);
   }
   // covering with white (also used when editing existing text) only hides the original: it is still in the file
-  if (S.annots.some(a => a.type === 'whiteout') && S.coverChoice !== 'keep'){
-    const n = S.annots.filter(a => a.type === 'whiteout').length;
+  const covers = S.annots.filter(a => a.type === 'whiteout');
+  if (covers.some(a => !S.coverChoice?.has(a.id))){   // "keep" holds for the covers it was asked about, not for later ones
+    const n = covers.length;
     const choice = await modal('התוכן המקורי עדיין בקובץ', h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
       `במסמך יש ${n} אזורים שכוסו בלבן (כולל טקסט שערכת בתוך תמונה או בעמוד סרוק). הכיסוי מסתיר את התוכן המקורי, אבל הוא עדיין קיים בקובץ, ומי שיקבל את הקובץ יוכל להעתיק או לחלץ אותו.`,
       h('div', { class: 'hint', style: { marginTop: '8px' } }, 'הסרה לצמיתות הופכת את העמודים האלה לתמונה (עם הטקסט החדש שהוספת כטקסט רגיל). הטקסט המקורי בשאר העמוד לא יהיה ניתן לחיפוש, אפשר להריץ עליו זיהוי טקסט (OCR).')),
       [['הסרה לצמיתות ושמירה', 'burn', 'primary'], ['שמירה כמו שזה', 'keep'], ['ביטול', null]]);
     if (!choice) throw Object.assign(new Error('cancelled'), { name: 'AbortError' });
-    if (choice === 'burn') await applyRedactions(true, { covers: true });
-    else S.coverChoice = 'keep';
+    if (choice === 'burn'){ if (!(await applyRedactions(true, { covers: true }))) throw new Error(REDACT_FAILED); }
+    else S.coverChoice = new Set(covers.map(a => a.id));
   }
   return buildPdf({ includeRedact: false });
 }
@@ -2361,7 +2532,8 @@ async function finalBytes(){
 async function saveDoc(saveAs = false){
   if (!S.pdf || docLocked()) return;
   await withDoc(() => busy('שומר…', async () => {
-    const bytes = await finalBytes();
+    buildPdf.state = null;
+    const bytes = await finalBytes(), saved = buildPdf.state;   // null: an encrypted file saved as it is
     let handle = saveAs ? null : S.fileHandle;
     if (!handle && 'showSaveFilePicker' in window){
       try {
@@ -2377,7 +2549,10 @@ async function saveDoc(saveAs = false){
     }
     if (downloaded) download(bytes, withPdfExt(S.fileName));
     // edits stay editable after saving: the file is always rebuilt from the base document + edits
-    S.dirty = false; S.savedLen = S.undo.length;
+    // an edit made while the file was being written is not in it: the document still has unsaved changes
+    const current = !saved || (saved.bytes === S.bytes && sameData(saved.annots, S.annots) && sameData(saved.formValues, S.formValues) && !$('.an-text.editing'));
+    formEditStarted = null;
+    S.dirty = !current; S.savedLen = current ? S.undo.length : saved.undoLen;
     document.title = S.fileName + ' · PDF סטודיו';
     updateQuick(); renderProps();
     toast(downloaded ? `המסמך הורד לתיקיית ההורדות: ${withPdfExt(S.fileName)}` : 'המסמך נשמר: ' + S.fileName, 'info', 4500);
@@ -2385,14 +2560,29 @@ async function saveDoc(saveAs = false){
 }
 
 async function printDoc(){
-  if (!S.pdf) return;
-  await busy('מכין להדפסה…', async () => {
-    if (S.encrypted){ if (S.annots.length) toast('המסמך מוצפן: מודפס בלי השינויים שלא נשמרו', 'err'); }
+  if (!S.pdf || docLocked()) return;
+  commitEditing(); closeNotePopup();
+  await withDoc(() => busy('מכין להדפסה…', async () => {
+    if (S.encrypted){ if (S.annots.length || Object.keys(S.formValues).length) toast('המסמך מוצפן: מודפס בלי השינויים שלא נשמרו', 'err'); }
     let bytes = S.bytes;
-    if (!S.encrypted) try {
+    if (!S.encrypted || fromUpdate.has(bytes)) try {
       bytes = await buildPdf({ includeRedact: true });
+      // "print to PDF" can keep the text under a mark or a white cover: those pages are printed as pictures
+      const covered = [...new Set(S.annots.filter(a => a.type === 'redact' || a.type === 'whiteout').map(a => a.page))];
       // the copy handed to the browser's PDF viewer for printing carries no scripts or automatic actions
-      const pdoc = await loadLibDoc(bytes); sanitizeDoc(pdoc, { metadata: false, attachments: false, scripts: true }); pruneUnreachable(pdoc);
+      const pdoc = await loadLibDoc(bytes); sanitizeDoc(pdoc, { metadata: false, attachments: false, scripts: true });
+      if (covered.length){
+        const pdf = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false, worker: window.pdfWorker }).promise;
+        try { for (const i of covered){
+          const c = await renderToCanvas(i, 200 / 72, true, pdf), vp = S.vps[i];
+          const img = await pdoc.embedJpg(dataUrlBytes(c.toDataURL('image/jpeg', 0.92))); c.width = c.height = 0;
+          const old = pdoc.getPage(i).ref, np = pdoc.insertPage(i, [vp.width, vp.height]);
+          np.drawImage(img, { x: 0, y: 0, width: vp.width, height: vp.height });
+          pdoc.removePage(i + 1); replaceRefs(pdoc, old, np.ref);
+        } } finally { pdf.destroy().catch(() => {}); }
+        dropDerivedText(pdoc);
+      }
+      pruneUnreachable(pdoc);
       bytes = await pdoc.save({ updateFieldAppearances: false });
     } catch (e){ if (!e.damaged) throw e; bytes = S.bytes; }   // a damaged file is printed as it is
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
@@ -2408,7 +2598,7 @@ async function printDoc(){
       }, 400);
     };
     setTimeout(() => { fr.remove(); URL.revokeObjectURL(url); }, 120000);
-  });
+  }));
 }
 
 ;
@@ -2470,7 +2660,7 @@ async function rotatePages(idxs, delta){
       'בעמודים האלה יש אזורים שסומנו להשחרה או כוסו בלבן. לפני הסיבוב צריך להחיל אותם לצמיתות: התוכן שמתחתיהם יוסר, והעמודים האלה יהפכו לתמונה.'),
       [['החלה וסיבוב', 'go', 'primary'], ['ביטול', null]]);
     if (!c) return;
-    await applyRedactions(true, { covers: true, pages: idxs });
+    if (!(await applyRedactions(true, { covers: true, pages: idxs }))) return false;
   }
   return byteOp('מסובב…', doc => {
     for (const i of idxs){ const p = doc.getPage(i); p.setRotation(deg(((p.getRotation().angle + delta) % 360 + 360) % 360)); }
@@ -2486,7 +2676,10 @@ function deletePages(idxs){
       gone.set(doc.getPage(i).ref.tag, PDFLib.PDFNull);
       doc.removePage(i);
     }
-    replaceRefsMap(doc, gone);   // bookmarks, links and the structure tree no longer reach the deleted pages
+    // bookmarks that lead there and the tagged text of these pages repeat what was on them: they go too
+    cleanOutline(doc, gone, false);
+    for (const ref of cleanStructure(doc, { gone })) gone.set(ref.tag, PDFLib.PDFNull);
+    replaceRefsMap(doc, gone);   // links no longer reach the deleted pages
     return old => set.has(old) ? -1 : old - idxs.filter(i => i < old).length;
   });
 }
@@ -2553,35 +2746,50 @@ async function newFromImages(){
     await openBytes(await doc.save(), baseName(files[0].name.replace(/\.[^.]+$/, '')) + '.pdf');
   });
 }
+/** a file with only these pages. The other pages are cut out of a copy (as in deletePages) instead of copying the
+    chosen ones to a new file: a copied link or bookmark would bring along the page it leads to, hidden in the file. */
+async function pagesOnly(bytes, idxs){
+  const doc = await loadEditable(bytes), N = PDFLib.PDFName.of, keep = new Set(idxs), gone = new Map(), cat = doc.catalog;
+  // parts that describe the whole document (titles of other chapters, attachments, tagged text) do not belong to a part of it
+  const KEEP = new Set(['Type', 'Pages', 'AcroForm', 'OCProperties', 'Lang', 'Version', 'ViewerPreferences', 'Extensions']);
+  for (const k of [...cat.keys()]) if (!KEEP.has(k.decodeText())) cat.delete(k);
+  doc.context.trailerInfo.Info = undefined;
+  for (let i = doc.getPageCount() - 1; i >= 0; i--) if (!keep.has(i)){
+    removePageFields(doc, i); gone.set(doc.getPage(i).ref.tag, PDFLib.PDFNull); doc.removePage(i);
+  }
+  if (cat.has(N('AcroForm'))) for (const f of doc.getForm().getFields()) if (!f.acroField.getWidgets().length) try { doc.getForm().removeField(f); } catch {}   // a value with no place on a page
+  replaceRefsMap(doc, gone);
+  pruneUnreachable(doc);
+  return doc.save({ updateFieldAppearances: false });
+}
 async function extractPages(idxs, alsoDelete = false){
-  if (!idxs.length) return;
-  await busy('מחלץ עמודים…', async () => {
-    const src = await loadEditable(await finalBytes());   // same checks as saving: pending redactions, white covers
-    const out = await PDFLib.PDFDocument.create();
-    (await out.copyPages(src, idxs)).forEach(p => out.addPage(p));
-    download(await out.save(), safeFileName(`${baseName(S.fileName)} - עמודים ${idxs.map(i => i + 1).join(',')}`) + '.pdf');
-  });
-  if (alsoDelete) await deletePages(idxs);
+  if (!idxs.length){ toast(NO_PAGES, 'err'); return; }
+  if (docLocked()) return;
+  const ok = await withDoc(() => busy('מחלץ עמודים…', async () => {
+    const bytes = await finalBytes();   // same checks as saving: pending redactions, white covers
+    download(await pagesOnly(bytes, idxs), safeFileName(`${baseName(S.fileName)} - עמודים ${idxs.map(i => i + 1).join(',')}`) + '.pdf');
+    return true;
+  }));
+  if (ok && alsoDelete) await deletePages(idxs);   // never after a failed or cancelled extraction
 }
 async function splitEvery(n){
   n = Math.floor(+n);
   if (!(n >= 1)){ toast('מספר העמודים לכל קובץ צריך להיות מספר שלם, 1 או יותר.', 'err'); return; }
   const parts = Math.ceil(S.vps.length / n);
   if (parts > 10 && !(await modal('פיצול להרבה קבצים', h('div', { style: { maxWidth: '420px', lineHeight: 1.6 } },
-    `הפיצול ייצור  קבצים נפרדים, וכל אחד יורד בנפרד. ייתכן שהדפדפן ישאל אם לאשר הורדה של קבצים מרובים.`),
+    `הפיצול ייצור ${parts} קבצים נפרדים, וכל אחד יורד בנפרד. ייתכן שהדפדפן ישאל אם לאשר הורדה של קבצים מרובים.`),
     [['המשך', true, 'primary'], ['ביטול', null]]))) return;
-  await busy('מפצל…', async () => {
-    const src = await loadEditable(await finalBytes());   // same checks as saving: pending redactions, white covers
-    const total = src.getPageCount();
+  if (docLocked()) return;
+  await withDoc(() => busy('מפצל…', async () => {
+    const bytes = await finalBytes();   // same checks as saving: pending redactions, white covers
+    const total = S.vps.length;
     for (let s0 = 0, part = 1; s0 < total; s0 += n, part++){
       progress(part - 1, parts); checkCancel();
-      const out = await PDFLib.PDFDocument.create();
       const idx = []; for (let i = s0; i < Math.min(total, s0 + n); i++) idx.push(i);
-      (await out.copyPages(src, idx)).forEach(p => out.addPage(p));
-      download(await out.save(), safeFileName(`${baseName(S.fileName)} - חלק ${part}`) + '.pdf');
+      download(await pagesOnly(bytes, idx), safeFileName(`${baseName(S.fileName)} - חלק ${part}`) + '.pdf');
       await new Promise(r => setTimeout(r, 350));
     }
-  }, { cancellable: true });
+  }, { cancellable: true }));
 }
 
 /** a line of text at an arbitrary visual angle. (cx, cy) = visual centre of the text */
@@ -2595,23 +2803,27 @@ function drawCenteredText(page, vp, font, text, size, cx, cy, angleDeg, color, o
   // one run per font (Hebrew / Latin fallback), advancing along the rotated baseline
   for (const r of asSet(font).runs(vis)){
     const o = PT(vp, sx, sy);
-    if (r.text.trim()) page.drawText(r.text, { x: o.x, y: o.y, size, font: r.font, color, opacity, rotate });
+    if (r.font instanceof PictureFont) r.font.draw(page, vp, r.text, size, color, opacity, { x: sx, y: sy }, d);
+    else if (r.text.trim()) page.drawText(r.text, { x: o.x, y: o.y, size, font: r.font, color, opacity, rotate });
     const w = r.font.widthOfTextAtSize(r.text, size); sx += d.x * w; sy += d.y * w;
   }
   return tw;
 }
+const NO_PAGES = 'טווח העמודים לא מתאים לאף עמוד במסמך.';
 function addWatermark(o){
   const pages = parseRanges(o.range || '1-', S.vps.length);
+  if (!pages.length){ toast(NO_PAGES, 'err'); return; }
   return byteOp('מוסיף סימן מים…', async doc => {
     const font = await fontGetter(doc)(o.font, o.bold ? 700 : 400);
     for (const i of pages){
       const vp = S.vps[i];
-      drawCenteredText(doc.getPage(i), vp, font, o.text, o.size, vp.width / 2, vp.height / 2, o.angle, hexRgb(o.color), o.opacity);
+      drawCenteredText(unitPage(doc.getPage(i)), vp, font, o.text, o.size, vp.width / 2, vp.height / 2, o.angle, hexRgb(o.color), o.opacity);
     }
   });
 }
 function addHeaderFooter(o){
   const pages = parseRanges(o.range || '1-', S.vps.length);
+  if (!pages.length){ toast(NO_PAGES, 'err'); return; }
   return byteOp('מוסיף מספור…', async doc => {
     const font = await fontGetter(doc)(o.font, false);
     pages.forEach((i, k) => {
@@ -2622,15 +2834,16 @@ function addHeaderFooter(o){
       const [vert, horiz] = o.pos.split('-');
       const cy = vert === 'top' ? o.margin + o.size / 2 : vp.height - o.margin - o.size / 2;
       const cx = horiz === 'right' ? vp.width - o.margin - tw / 2 : horiz === 'left' ? o.margin + tw / 2 : vp.width / 2;
-      drawCenteredText(doc.getPage(i), vp, font, text, o.size, cx, cy, 0, hexRgb(o.color), 1);
+      drawCenteredText(unitPage(doc.getPage(i)), vp, font, text, o.size, cx, cy, 0, hexRgb(o.color), 1);
     });
   });
 }
 function setDocProps(p){
   return byteOp('מעדכן מאפיינים…', doc => {
     doc.setTitle(p.title || ''); doc.setAuthor(p.author || ''); doc.setSubject(p.subject || '');
-    doc.setKeywords((p.keywords || '').split(/[,،]/).map(s => s.trim()).filter(Boolean));
     doc.setCreator('PDF סטודיו'); doc.setModificationDate(new Date());
+    doc.catalog.delete(PDFLib.PDFName.of('Metadata'));   // a second copy of the same details (XMP), which would keep the old ones
+    doc.getInfoDict().set(PDFLib.PDFName.of('Keywords'), PDFLib.PDFHexString.fromText(p.keywords || ''));   // as typed (setKeywords would drop the commas)
   }, { pages: [] });
 }
 
@@ -2641,14 +2854,14 @@ function setDocProps(p){
     so the covered text can't be recovered from the saved file. */
 async function applyRedactions(skipConfirm = false, { covers = false, pages: only = null } = {}){
   const reds = S.annots.filter(a => (a.type === 'redact' || (covers && a.type === 'whiteout')) && (!only || only.includes(a.page)));
-  if (!reds.length){ toast('אין אזורים מסומנים להשחרה. סמן אזורים בכלי "סימון להשחרה".'); return; }
-  if (!skipConfirm && !confirm('ההשחרה מוחקת לצמיתות את התוכן שמתחת לאזורים המסומנים.\nהעמודים המושפעים יהפכו לתמונה (הטקסט בהם לא יהיה ניתן לבחירה או חיפוש).\n\nלהמשיך?')) return;
+  if (!reds.length){ toast('אין אזורים מסומנים להשחרה. סמן אזורים בכלי "סימון אזורים להשחרה".'); return false; }
+  if (!skipConfirm && !confirm('ההשחרה מוחקת לצמיתות את התוכן שמתחת לאזורים המסומנים.\nהעמודים המושפעים יהפכו לתמונה (הטקסט בהם לא יהיה ניתן לבחירה או חיפוש).\n\nלהמשיך?')) return false;
   // the page image must show what the user typed into form fields, not the values stored in the file
   if (Object.keys(S.formValues).length && [...new Set(reds.map(a => a.page))].some(i => S.formWidgets[i]?.length)) await withDoc(async () => {
     S.bytes = await buildPdf({ only: () => false, forms: true }); S.formValues = {}; S.dirty = true; await reloadPdf(true);
   });
   const pages = [...new Set(reds.map(a => a.page))];
-  await byteOp('מחיל השחרות…', async doc => {
+  const ok = await byteOp('מחיל השחרות…', async doc => {
     const scale = 150 / 72;   // 150 dpi
     for (const i of pages){
       progress(pages.indexOf(i), pages.length);
@@ -2660,25 +2873,38 @@ async function applyRedactions(skipConfirm = false, { covers = false, pages: onl
       const vp = S.vps[i];
       removePageFields(doc, i);
       const oldRef = doc.getPage(i).ref;
+      cleanOutline(doc, new Map([[oldRef.tag, i]]), true);   // a bookmark that leads here may repeat the removed text
       const np = doc.insertPage(i, [vp.width, vp.height]);
       np.drawImage(img, { x: 0, y: 0, width: vp.width, height: vp.height });
       doc.removePage(i + 1);
       replaceRefs(doc, oldRef, np.ref);   // bookmarks and links now lead to the new page, not the old one
     }
     dropDerivedText(doc);
+    // the document's title and details often repeat a heading
+    const info = doc.context.lookup(doc.context.trailerInfo.Info);
+    if (info instanceof PDFLib.PDFDict) for (const k of ['Title', 'Subject', 'Keywords']) info.delete(PDFLib.PDFName.of(k));
+    doc.catalog.delete(PDFLib.PDFName.of('Metadata'));
     const burned = new Set(reds.map(a => a.id));
     S.annots = S.annots.filter(a => !burned.has(a.id)).map(a => (a.cover && burned.has(a.cover) ? { ...a, cover: undefined } : a));
   });
-  toast(`התוכן הוסר לצמיתות ב-${pages.length} עמודים`);
+  if (ok) toast(`התוכן הוסר לצמיתות ${pages.length === 1 ? 'בעמוד אחד' : `ב-${pages.length} עמודים`}`);
+  return ok;
 }
 
 async function exportPageImage(i = S.curPage){
-  await busy('מייצא תמונה…', async () => {
-    const c = await renderToCanvas(i, 200 / 72, true);
+  if (!S.pdf || docLocked()) return;
+  commitEditing(); closeNotePopup();
+  await withDoc(() => busy('מייצא תמונה…', async () => {
+    // the picture shows the page as it is on the screen: with covers, redaction marks, added items and form values
+    let c;
+    if (S.annots.some(a => a.page === i) || Object.keys(S.formValues).length){
+      const pdf = await pdfjsLib.getDocument({ data: await buildPdf(), isEvalSupported: false, worker: window.pdfWorker }).promise;
+      try { c = await renderToCanvas(i, 200 / 72, true, pdf); } finally { pdf.destroy().catch(() => {}); }
+    } else c = await renderToCanvas(i, 200 / 72, true);
     const blob = await new Promise(r => c.toBlob(r, 'image/png')); c.width = c.height = 0;
     if (!blob) throw new Error('העמוד גדול מדי לייצוא כתמונה בדפדפן הזה.');
     download(blob, safeFileName(`${baseName(S.fileName)} - עמוד ${i + 1}`) + '.png');
-  });
+  }));
 }
 
 /* ---------- page organizer (thumbnail grid) ---------- */
@@ -2687,30 +2913,30 @@ function openOrganizer(){
   if (!S.pdf) return;
   commitEditing();
   const o = $('#organizer'); o.hidden = false; ORG.sel.clear();
-  renderOrganizer();
+  o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'ארגון עמודים');
+  renderOrganizer(); o.querySelector('.org-bar button')?.focus();
 }
 let orgIO = null;   // thumbnails of the organizer still to draw: stopped when the grid is rebuilt or closed
 function closeOrganizer(){ orgIO?.disconnect(); $('#organizer').hidden = true; }
 function renderOrganizer(){
   orgIO?.disconnect();
-  const o = $('#organizer'); o.innerHTML = '';
+  const o = $('#organizer'), scroll = o.querySelector('.org-grid')?.scrollTop || 0; o.innerHTML = '';
   // select all / none changes only the marks: the thumbnails are not drawn again
   const markAll = on => { ORG.sel = new Set(on ? S.vps.map((_, i) => i) : []); for (const c of o.querySelectorAll('.org-card')){ const s = ORG.sel.has(+c.dataset.i); c.classList.toggle('sel', s); c.querySelector('input').checked = s; } };
   const selArr = () => [...ORG.sel].sort((a, b) => a - b);
   const needSel = fn => () => { if (!ORG.sel.size){ toast('בחר עמודים תחילה (לחיצה על כרטיס העמוד)'); return; } fn(selArr()); };
-  const after = async p => { await p; ORG.sel.clear(); renderOrganizer(); };
   const bar = h('div', { class: 'org-bar' },
     h('span', { class: 'title' }, 'ארגון עמודים'),
     h('button', { class: 'btn', onclick: () => markAll(true) }, 'בחר הכל'),
     h('button', { class: 'btn', onclick: () => markAll(false) }, 'נקה בחירה'),
-    h('button', { class: 'btn', onclick: needSel(s => after(rotatePages(s, 270))) }, '↺ סובב שמאלה'),
-    h('button', { class: 'btn', onclick: needSel(s => after(rotatePages(s, 90))) }, '↻ סובב ימינה'),
-    h('button', { class: 'btn danger', onclick: needSel(s => { if (confirm(`למחוק ${s.length} עמודים?`)) after(deletePages(s)); }) }, 'מחק'),
+    h('button', { class: 'btn', onclick: needSel(s => rotatePages(s, 270)) }, '↺ סובב שמאלה'),
+    h('button', { class: 'btn', onclick: needSel(s => rotatePages(s, 90)) }, '↻ סובב ימינה'),
+    h('button', { class: 'btn danger', onclick: needSel(s => { if (confirm(`למחוק ${countOf(s.length, 'עמוד אחד', 'עמודים')}?`)) deletePages(s); }) }, 'מחק'),
     h('button', { class: 'btn', onclick: needSel(s => extractPages(s)) }, 'חלץ לקובץ חדש'),
-    h('button', { class: 'btn', onclick: () => after(insertBlankPage(ORG.sel.size ? Math.max(...ORG.sel) : S.vps.length - 1)) }, '+ עמוד ריק'),
-    h('button', { class: 'btn', onclick: () => after(insertPdfFiles(ORG.sel.size ? Math.max(...ORG.sel) + 1 : S.vps.length)) }, '+ הוסף מקובץ PDF'),
-    h('button', { class: 'btn', onclick: () => after(insertImagePages(ORG.sel.size ? Math.max(...ORG.sel) + 1 : S.vps.length)) }, '+ הוסף מתמונות'),
-    h('button', { class: 'btn', onclick: () => { const n = +prompt('לפצל לקבצים של כמה עמודים כל אחד?', '1'); if (n > 0) splitEvery(n); } }, 'פיצול'),
+    h('button', { class: 'btn', onclick: () => insertBlankPage(ORG.sel.size ? Math.max(...ORG.sel) : S.vps.length - 1) }, '+ עמוד ריק'),
+    h('button', { class: 'btn', onclick: () => insertPdfFiles(ORG.sel.size ? Math.max(...ORG.sel) + 1 : S.vps.length) }, '+ הוסף מקובץ PDF'),
+    h('button', { class: 'btn', onclick: () => insertImagePages(ORG.sel.size ? Math.max(...ORG.sel) + 1 : S.vps.length) }, '+ הוסף מתמונות'),
+    h('button', { class: 'btn', onclick: C.split }, 'פיצול'),
     h('div', { class: 'spacer' }),
     h('span', { class: 'muted' }, 'גרור כרטיסים כדי לשנות סדר'),
     h('button', { class: 'btn primary', onclick: closeOrganizer }, 'סיום'));
@@ -2724,31 +2950,38 @@ function renderOrganizer(){
   }, { root: grid, rootMargin: '300px' });
   S.vps.forEach((vp, i) => {
     const card = h('div', { class: 'org-card' + (ORG.sel.has(i) ? ' sel' : ''), draggable: 'true', 'data-i': i },
-      h('input', { type: 'checkbox', checked: ORG.sel.has(i), onclick: e => { e.stopPropagation(); toggle(); } }),
+      h('input', { type: 'checkbox', 'aria-label': 'בחירת עמוד ' + (i + 1), checked: ORG.sel.has(i), onclick: e => { e.stopPropagation(); toggle(); } }),
       h('div', { class: 'tc' }),
       h('div', { class: 'foot' }, h('b', {}, i + 1),
         h('div', { class: 'acts' },
-          h('button', { title: 'סובב שמאלה', onclick: e => { e.stopPropagation(); after(rotatePages([i], 270)); } }, '↺'),
-          h('button', { title: 'סובב ימינה', onclick: e => { e.stopPropagation(); after(rotatePages([i], 90)); } }, '↻'),
-          h('button', { title: 'מחק עמוד', onclick: e => { e.stopPropagation(); after(deletePages([i])); } }, '🗑'),
-          h('button', { title: 'עמוד ריק אחרי', onclick: e => { e.stopPropagation(); after(insertBlankPage(i)); } }, '+'))));
+          h('button', { title: 'סובב שמאלה', onclick: e => { e.stopPropagation(); rotatePages([i], 270); } }, '↺'),
+          h('button', { title: 'סובב ימינה', onclick: e => { e.stopPropagation(); rotatePages([i], 90); } }, '↻'),
+          h('button', { title: 'מחק עמוד', onclick: e => { e.stopPropagation(); deletePages([i]); } }, '🗑'),
+          h('button', { title: 'עמוד ריק אחרי', onclick: e => { e.stopPropagation(); insertBlankPage(i); } }, '+'))));
     function toggle(){ ORG.sel.has(i) ? ORG.sel.delete(i) : ORG.sel.add(i); card.classList.toggle('sel', ORG.sel.has(i)); card.querySelector('input').checked = ORG.sel.has(i); }
     card.addEventListener('click', toggle);
     card.addEventListener('dblclick', () => { closeOrganizer(); goToPage(i); });
     card.addEventListener('dragstart', e => { ORG.dragFrom = i; e.dataTransfer.effectAllowed = 'move'; });
-    card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('dragover-before'); });
-    card.addEventListener('dragleave', () => card.classList.remove('dragover-before'));
+    const later = e => { const r = card.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; };   // right to left: the left half means "after this page"
+    const unmark = () => card.classList.remove('dragover-before', 'dragover-after');
+    card.addEventListener('dragover', e => { e.preventDefault(); unmark(); card.classList.add(later(e) ? 'dragover-after' : 'dragover-before'); });
+    card.addEventListener('dragleave', unmark);
     card.addEventListener('drop', e => {
-      e.preventDefault(); card.classList.remove('dragover-before');
-      const from = ORG.dragFrom; if (from == null || from === i) return;
-      const moving = ORG.sel.has(from) ? [...ORG.sel].sort((a, b) => a - b) : [from];
-      const rest = S.vps.map((_, k) => k).filter(k => !moving.includes(k));
-      let pos = rest.indexOf(i); if (pos < 0) pos = rest.length;
-      const order = [...rest.slice(0, pos), ...moving, ...rest.slice(pos)];
-      after(reorderPages(order));
+      e.preventDefault(); e.stopPropagation(); unmark();
+      movePagesTo(i + (later(e) ? 1 : 0));
     });
     grid.append(card); io.observe(card);
   });
+  // dropping on the empty area after the last page moves to the end
+  grid.addEventListener('dragover', e => { if (e.target === grid) e.preventDefault(); });
+  grid.addEventListener('drop', e => { e.preventDefault(); movePagesTo(S.vps.length); });
+  grid.scrollTop = scroll;
+}
+/** moves the dragged page (with the other selected ones, when it is selected) to stand before page `at` */
+function movePagesTo(at){
+  const from = ORG.dragFrom; ORG.dragFrom = null; if (from == null) return;
+  const moving = ORG.sel.has(from) ? [...ORG.sel].sort((a, b) => a - b) : [from], all = S.vps.map((_, k) => k);
+  reorderPages([...all.filter(k => k < at && !moving.includes(k)), ...moving, ...all.filter(k => k >= at && !moving.includes(k))]);
 }
 
 /** opens each file in its own tab; a damaged file gets its own message and the others still open */
@@ -2766,7 +2999,10 @@ async function copyPdfInto(doc, files, at){
   let k = at;
   for (const f of files){
     const src = await loadEditable(await readFile(f), `הקובץ "${f.name}"`);
-    const pages = await doc.copyPages(src, src.getPageIndices());
+    // one copier for the whole file, page by reference: links between its pages lead to the copied pages
+    await src.flush();
+    const copier = PDFLib.PDFObjectCopier.for(src.context, doc.context);
+    const pages = src.getPages().map(p => copier.copy(p.ref)).map(ref => PDFLib.PDFPage.of(doc.context.lookup(ref), ref, doc));
     for (const p of pages) doc.insertPage(k++, p);
     adoptCopiedFields(doc, pages);
   }
@@ -2799,7 +3035,7 @@ function adoptCopiedFields(doc, pages){
 async function mergePdfFiles(files, at){
   return byteOp('מצרף קבצים…', async doc => {
     const added = await copyPdfInto(doc, files, at);
-    toast(`נוספו ${added} עמודים`);
+    toast(added === 1 ? 'נוסף עמוד אחד' : `נוספו ${added} עמודים`);
     return old => old >= at ? old + added : old;
   });
 }
@@ -2813,7 +3049,10 @@ function widgetRect(vp, w){
 /** form values by field name: a field may be called "constructor" or "__proto__", so only own keys count */
 const putFormValue = (name, v) => Object.defineProperty(S.formValues, name, { value: v, writable: true, enumerable: true, configurable: true });
 function fieldValue(w){
-  if (Object.hasOwn(S.formValues, w.fieldName)) return S.formValues[w.fieldName];
+  if (Object.hasOwn(S.formValues, w.fieldName)){
+    const v = S.formValues[w.fieldName];
+    return w.checkBox && typeof v === 'string' ? v === w.exportValue : v;   // boxes that share a name (yes / no): the value says which one is on
+  }
   if (w.checkBox) return w.fieldValue && w.fieldValue !== 'Off' && (w.exportValue ? w.fieldValue === w.exportValue : true);
   if (w.radioButton) return w.fieldValue;
   if (Array.isArray(w.fieldValue)) return w.fieldValue[0] ?? '';
@@ -2844,9 +3083,9 @@ function renderFormFields(i){
       el.addEventListener('input', () => setFormValue(w.fieldName, el.value));
     } else if (w.fieldType === 'Btn' && w.checkBox){
       const sz = Math.min(r.w, r.h);
-      el = h('input', { ...common, class: 'ff', type: 'checkbox', style: { ...style, width: sz + 'px', height: sz + 'px', left: r.x + (r.w - sz) / 2 + 'px', top: r.y + (r.h - sz) / 2 + 'px' } });
+      el = h('input', { ...common, class: 'ff', type: 'checkbox', 'data-on': w.exportValue || null, style: { ...style, width: sz + 'px', height: sz + 'px', left: r.x + (r.w - sz) / 2 + 'px', top: r.y + (r.h - sz) / 2 + 'px' } });
       el.checked = !!fieldValue(w);
-      el.addEventListener('change', () => { formEditStarted = null; setFormValue(w.fieldName, el.checked); formEditStarted = null; });
+      el.addEventListener('change', () => { formEditStarted = null; setFormValue(w.fieldName, el.checked && (w.exportValue || true)); formEditStarted = null; });
     } else if (w.fieldType === 'Btn' && w.radioButton){
       const sz = Math.min(r.w, r.h);
       el = h('input', { ...common, class: 'ff', type: 'radio', name: 'rf-' + w.fieldName, value: w.buttonValue, style: { ...style, width: sz + 'px', height: sz + 'px' } });
@@ -2868,7 +3107,7 @@ function syncFormInputs(onlyName){
   for (const el of $$('.formLayer [data-field]')){
     const name = el.dataset.field; if (onlyName && name !== onlyName) continue;
     if (el === document.activeElement) continue;
-    const w = S.formWidgets.flat().find(x => x.fieldName === name && (el.type !== 'radio' || x.buttonValue === el.value)); if (!w) continue;
+    const w = S.formWidgets.flat().find(x => x.fieldName === name && (el.type !== 'radio' || x.buttonValue === el.value) && (!el.dataset.on || x.exportValue === el.dataset.on)); if (!w) continue;
     const v = fieldValue(w);
     if (el.type === 'checkbox') el.checked = !!v;
     else if (el.type === 'radio') el.checked = v === el.value;
@@ -2901,44 +3140,86 @@ async function pageText(i){
   return (cache[i] = { items, styles: tc.styles });
 }
 let searchRun = 0;
+/** the text of a page as one searchable string per reading order. map[k] = [item, place in the item] of character k.
+    Many files (and every OCR layer) store each word as a separate piece, so pieces are joined before searching. */
+function searchTexts(items){
+  const norm = c => stripNiqqud(c).toLowerCase();
+  const place = it => {   // measured along the writing direction, so turned text works the same
+    const [a, b, c, d, e, f] = it.transform, len = Math.hypot(a, b) || 1, ux = a / len, uy = b / len, s = e * ux + f * uy;
+    return { x1: Math.min(s, s + it.width), x2: Math.max(s, s + it.width), y: f * ux - e * uy, h: Math.hypot(c, d) || it.height || 10, ux, uy };
+  };
+  const pos = items.map(place);
+  const sameLine = (a, b) => pos[a].ux * pos[b].ux + pos[a].uy * pos[b].uy > 0.99 && Math.abs(pos[a].y - pos[b].y) < Math.max(pos[a].h, pos[b].h) * 0.5;
+  const build = order => {
+    let text = ''; const map = [];
+    const add = (c, m) => { if (c === ' ' && (!text || text.endsWith(' '))) return; text += c; map.push(m); };
+    order.forEach((k, n) => {
+      const it = items[k], prev = order[n - 1];
+      if (n){
+        const gap = Math.max(pos[k].x1, pos[prev].x1) - Math.min(pos[k].x2, pos[prev].x2);
+        if (items[prev].hasEOL || !sameLine(prev, k) || gap > pos[k].h * 0.12) add(' ', [k, 0]);
+      }
+      for (let c = 0; c < it.str.length; c++) for (const ch of norm(it.str[c])) add(/\s/.test(ch) ? ' ' : ch, [k, c]);
+    });
+    return { text, map };
+  };
+  const all = items.map((_, k) => k).filter(k => items[k].str), out = [build(all)];
+  // Hebrew lines are often stored from left to right, word by word: such a line is searched in its reading order too
+  for (let s = 0; s < all.length;){
+    let e = s + 1; while (e < all.length && sameLine(all[s], all[e])) e++;
+    const line = all.slice(s, e), sorted = [...line].sort((a, b) => pos[b].x2 - pos[a].x2);
+    if (line.length > 1 && line.some(k => hasRTL(items[k].str)) && sorted.some((k, i) => k !== line[i])) out.push(build(sorted));
+    s = e;
+  }
+  return out;
+}
 async function runSearch(q, out){
   const run = ++searchRun;
   out.innerHTML = '';
   q = q.trim(); if (!q || !S.pdf) return;
-  const norm = s => stripNiqqud(s).toLowerCase();
-  const nq = norm(q);
+  const nq = stripNiqqud(q).toLowerCase().replace(/\s+/g, ' '); if (!nq) return;
   let count = 0;
   const info = h('div', { class: 'muted', style: { marginBottom: '6px' } }, 'מחפש…'); out.append(info);
   const list = h('div', { class: 'list' }); out.append(list);
-  for (let i = 0; i < S.vps.length; i++){
-    const { items } = await pageText(i); if (run !== searchRun) return;
-    for (const it of items){
-      const ns = norm(it.str); let idx = ns.indexOf(nq);
-      while (idx >= 0 && count < 500){
-        count++;
-        const start = idx, end = idx + nq.length;
-        const snippet = h('div', { class: 'txt', dir: 'auto' }, it.str.slice(Math.max(0, start - 30), start), h('mark', {}, it.str.slice(start, end)), it.str.slice(end, end + 40));
-        list.append(h('div', { class: 'item', onclick: () => showSearchHit(i, it, start, end) }, h('div', { class: 'meta' }, 'עמוד ' + (i + 1)), snippet));
-        idx = ns.indexOf(nq, idx + 1);
+  for (let i = 0; i < S.vps.length && count < 500; i++){
+    let items; try { ({ items } = await pageText(i)); } catch { if (run !== searchRun) return; continue; }
+    if (run !== searchRun) return;
+    const hits = new Map();   // one entry per place, also when both reading orders find it
+    for (const { text, map } of searchTexts(items))
+      for (let k = text.indexOf(nq); k >= 0; k = text.indexOf(nq, k + 1)){
+        const m = map.slice(k, k + nq.length), parts = [];
+        for (const [it, c] of m){ const last = parts[parts.length - 1]; if (last && last.k === it){ last.start = Math.min(last.start, c); last.end = Math.max(last.end, c + 1); } else parts.push({ k: it, it: items[it], start: c, end: c + 1 }); }
+        const real = parts.filter(p => p.it.str.slice(p.start, p.end).trim());
+        const key = Math.min(...real.map(p => p.k)) + ':' + real.map(p => p.start).join();
+        if (real.length && !hits.has(key)) hits.set(key, { at: Math.min(...real.map(p => p.k)), start: real[0].start, parts: real, before: text.slice(Math.max(0, k - 30), k), after: text.slice(k + nq.length, k + nq.length + 40) });
       }
+    for (const hit of [...hits.values()].sort((a, b) => a.at - b.at || a.start - b.start)){
+      if (count >= 500) break;
+      count++;
+      const { parts } = hit, one = parts.length === 1 ? parts[0] : null;   // inside one piece: shown as written, with vowel marks and capitals
+      const snippet = one ? h('div', { class: 'txt', dir: 'auto' }, one.it.str.slice(Math.max(0, one.start - 30), one.start), h('mark', {}, one.it.str.slice(one.start, one.end)), one.it.str.slice(one.end, one.end + 40))
+        : h('div', { class: 'txt', dir: 'auto' }, hit.before, h('mark', {}, parts.map(p => p.it.str.slice(p.start, p.end).trim()).join(' ')), hit.after);
+      list.append(h('div', { class: 'item', role: 'button', tabindex: 0, onclick: () => showSearchHit(i, parts), onkeydown: e => { if (e.key === 'Enter') showSearchHit(i, parts); } }, h('div', { class: 'meta' }, 'עמוד ' + (i + 1)), snippet));
     }
   }
-  info.textContent = count ? `נמצאו ${count}${count >= 500 ? '+' : ''} תוצאות` : 'לא נמצאו תוצאות';
+  info.textContent = count === 1 ? 'נמצאה תוצאה אחת' : count ? `נמצאו ${count}${count >= 500 ? '+' : ''} תוצאות` : 'לא נמצאו תוצאות';
 }
-function showSearchHit(i, it, start, end){
-  const vp = S.vps[i];
-  const tx = pdfjsLib.Util.transform(vp.transform, it.transform);
-  const fh = Math.hypot(tx[2], tx[3]);
-  const len = it.str.length || 1;
-  const rtl = it.dir === 'rtl' || hasRTL(it.str);
-  const f0 = start / len, f1 = end / len;
-  const x = tx[4] + it.width * (rtl ? 1 - f1 : f0);
-  const box = { x: x - 1, y: tx[5] - fh, w: it.width * (f1 - f0) + 2, h: fh * 1.2 };
+function showSearchHit(i, parts){
+  const vp = S.vps[i]; if (!vp || !S.pageEls[i]) return;
   goToPage(i, false);
-  const v = viewerEl(); const pe = S.pageEls[i].el;
-  v.scrollTop = pe.offsetTop + box.y * S.zoom - v.clientHeight / 3;
-  const fl = h('div', { class: 'flash', style: { left: box.x * S.zoom + 'px', top: box.y * S.zoom + 'px', width: box.w * S.zoom + 'px', height: box.h * S.zoom + 'px', zIndex: 5 } });
-  pe.append(fl); setTimeout(() => fl.remove(), 1700);
+  const v = viewerEl(), pe = S.pageEls[i].el;
+  parts.forEach(({ it, start, end }, n) => {
+    const tx = pdfjsLib.Util.transform(vp.transform, it.transform);
+    const fh = Math.hypot(tx[2], tx[3]);
+    const len = it.str.length || 1;
+    const rtl = it.dir === 'rtl' || hasRTL(it.str);
+    const f0 = start / len, f1 = end / len;
+    const x = tx[4] + it.width * (rtl ? 1 - f1 : f0);
+    const box = { x: x - 1, y: tx[5] - fh, w: it.width * (f1 - f0) + 2, h: fh * 1.2 };
+    if (!n) v.scrollTop = pe.offsetTop + box.y * S.zoom - v.clientHeight / 3;
+    const fl = h('div', { class: 'flash', style: { left: box.x * S.zoom + 'px', top: box.y * S.zoom + 'px', width: box.w * S.zoom + 'px', height: box.h * S.zoom + 'px', zIndex: 5 } });
+    pe.append(fl); setTimeout(() => fl.remove(), 1700);
+  });
 }
 
 ;
@@ -2982,7 +3263,7 @@ const C = {
   docProps: needDoc(() => propsDialog()), rotate: needDoc(() => rotatePages([S.curPage], 90)), blank: needDoc(() => insertBlankPage(S.curPage)),
   delPage: needDoc(() => { if (S.vps.length < 2) return toast('אי אפשר למחוק את העמוד היחיד במסמך'); if (confirm(`למחוק את עמוד ${S.curPage + 1}?`)) deletePages([S.curPage]); }),
   extract: needDoc(() => { const r = prompt('אילו עמודים לחלץ? (למשל 1-3, 5)', String(S.curPage + 1)); if (r) extractPages(parseRanges(r, S.vps.length)); }),
-  split: needDoc(() => { const n = +prompt('לפצל לקבצים של כמה עמודים כל אחד?', '1'); if (n > 0) splitEvery(n); }),
+  split: needDoc(() => { const n = prompt('לפצל לקבצים של כמה עמודים כל אחד?', '1'); if (n !== null) splitEvery(n); }),
   exportImg: needDoc(() => exportPageImage()), saveAs: needDoc(() => saveDoc(true)), save: needDoc(() => saveDoc(false)), print: needDoc(() => printDoc()),
   fillForm: needDoc(() => showSide('forms', true)), clearForm: needDoc(() => clearForm()), applyRedact: needDoc(() => applyRedactions()),
 };
@@ -3031,6 +3312,7 @@ function runItem([kind, id, , , fn]){
   return fn();
 }
 function openTools(view){
+  if (!$('#organizer').hidden) closeOrganizer();   // it covers the panel that is about to open
   tpView = view; tpOpen = true; renderToolPanel();
   if (S.tool !== 'select' && view !== 'home' && !catById(view).items.some(i => i[0] === 'tool' && i[1] === S.tool)) setTool('select');
 }
@@ -3102,16 +3384,28 @@ function updateToolStates(){
 }
 
 /* generic popup menu next to an element */
-let flyEl = null;
-function closeFlyout(){ flyEl?.remove(); flyEl = null; }
+let flyEl = null, flyAnchor = null;
+function closeFlyout(back = false){
+  const inside = flyEl?.contains(document.activeElement);
+  flyEl?.remove(); flyEl = null; flyAnchor?.setAttribute('aria-expanded', 'false');
+  if (back && inside) flyAnchor?.focus(); flyAnchor = null;
+}
 function flyout(anchor, items, side = 'beside'){
   closeFlyout();
-  const el = h('div', { class: 'flyout' });
+  const el = h('div', { class: 'flyout', role: 'menu' });
   for (const it of items){
     if (it === '-'){ el.append(h('div', { class: 'sep' })); continue; }
-    el.append(h('button', { class: it.on ? 'on' : '', disabled: it.disabled || null, onclick: () => { closeFlyout(); it.run(); } }, it.icon ? icon(it.icon) : null, it.label, it.key ? h('span', { class: 'k' }, it.key) : null));
+    el.append(h('button', { class: it.on ? 'on' : '', role: 'menuitem', disabled: it.disabled || null, onclick: () => { closeFlyout(); it.run(); } }, it.icon ? icon(it.icon) : null, it.label, it.key ? h('span', { class: 'k' }, it.key) : null));
   }
   document.body.append(el); flyEl = el;
+  flyAnchor = anchor; anchor.setAttribute('aria-haspopup', 'menu'); anchor.setAttribute('aria-expanded', 'true');
+  el.addEventListener('keydown', e => {
+    const all = [...el.querySelectorAll('button:not(:disabled)')], at = all.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to !== undefined){ e.preventDefault(); e.stopPropagation(); all[(to + all.length) % all.length]?.focus(); }
+    else if (e.key === 'Tab') closeFlyout(true);
+  });
+  setTimeout(() => { if (flyEl === el) el.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }, 0);
   const r = anchor.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight;
   let x, y;
   if (side === 'below'){ x = r.right - w; y = r.bottom + 4; }
@@ -3120,7 +3414,7 @@ function flyout(anchor, items, side = 'beside'){
   return el;
 }
 document.addEventListener('pointerdown', e => { if (flyEl && !flyEl.contains(e.target)) closeFlyout(); }, true);
-addEventListener('keydown', e => { if (e.key === 'Escape') closeFlyout(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && flyEl){ e.stopPropagation(); closeFlyout(true); } }, true);
 
 function appMenu(anchor){
   flyout(anchor, [
@@ -3149,7 +3443,6 @@ function newMenu(anchor){
     { icon: 'imgpdf', label: 'PDF מתמונות', run: () => newFromImages() },
     { icon: 'merge', label: 'צירוף קבצים למסמך', disabled: !S.pdf, run: C.merge },
   ], 'below');
-  const r = anchor.getBoundingClientRect(); flyEl.style.left = ''; flyEl.style.right = (innerWidth - r.right) + 'px';
 }
 
 /* find box: tools by name, or text in the document */
@@ -3296,8 +3589,14 @@ function refreshSide(force = false, changed = null){   // changed: only these pa
   }
   body.dataset.kind = sideTab;
   if (sideTab === 'search'){
-    if (force || !$('#searchInput')){
-      body.innerHTML = '';
+    const again = $('#searchInput');
+    if (!force && again){   // the pages changed: old results would point to wrong places
+      if (again.value.trim() && body.dataset.searchId !== String(bytesId(S.bytes))) again.dispatchEvent(new Event('input'));
+      body.dataset.searchId = bytesId(S.bytes);
+      return;
+    }
+    {
+      body.innerHTML = ''; body.dataset.searchId = bytesId(S.bytes);
       const out = h('div');
       const inp = h('input', { id: 'searchInput', class: 'inp', type: 'search', dir: 'auto', placeholder: 'חיפוש במסמך…' });
       let t; inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => runSearch(inp.value, out), 250); });
@@ -3308,7 +3607,7 @@ function refreshSide(force = false, changed = null){   // changed: only these pa
   }
   if (sideTab === 'comments'){
     body.innerHTML = '';
-    if (!S.annots.length) return body.append(h('div', { class: 'hint' }, 'עדיין אין הערות או סימונים במסמך. השתמש בכלים שבלשונית "הערות וסימון".'));
+    if (!S.annots.length) return body.append(h('div', { class: 'hint' }, 'עדיין אין הערות או סימונים במסמך. השתמש בכלים שבלשונית "הערות".'));
     const list = h('div', { class: 'list' });
     [...S.annots].sort((a, b) => a.page - b.page || (bbox(a).y - bbox(b).y)).forEach(a => {
       const txt = a.text || '';
@@ -3316,7 +3615,7 @@ function refreshSide(force = false, changed = null){   // changed: only these pa
         h('div', { class: 'meta' }, `${TYPE_LABEL[a.type] || a.type} · עמוד ${a.page + 1}${a.author ? ' · ' + a.author : ''}`),
         txt ? h('div', { class: 'txt', dir: 'auto' }, txt) : null));
     });
-    body.append(h('div', { class: 'panel-title' }, `${S.annots.length} פריטים`), list);
+    body.append(h('div', { class: 'panel-title' }, countOf(S.annots.length, 'פריט אחד', 'פריטים')), list);
     return;
   }
   if (sideTab === 'forms'){
@@ -3331,7 +3630,7 @@ function refreshSide(force = false, changed = null){   // changed: only these pa
         const el = $(`.formLayer [data-field="${CSS.escape(f.fieldName)}"]`); if (el){ el.scrollIntoView({ block: 'center' }); el.focus?.(); }
       } }, h('div', { class: 'meta' }, `${typeName(f)} · עמוד ${f.page + 1}`), h('div', { class: 'txt', dir: 'auto' }, f.alternativeText || f.fieldName)));
     }
-    body.append(h('div', { class: 'panel-title' }, `${fields.length} שדות`), h('div', { class: 'hint', style: { marginBottom: '8px' } }, 'מלא את השדות ישירות על העמוד. עברית נשמרת כראוי.'), list,
+    body.append(h('div', { class: 'panel-title' }, countOf(fields.length, 'שדה אחד', 'שדות')), h('div', { class: 'hint', style: { marginBottom: '8px' } }, 'מלא את השדות ישירות על העמוד. עברית נשמרת כראוי.'), list,
       h('div', { class: 'props-actions' }, h('button', { class: 'btn', onclick: clearForm }, 'ניקוי טופס')));
   }
 }
@@ -3351,8 +3650,15 @@ function setStyle(patch){
   }
   renderProps();
 }
+const COLOR_NAMES = { '#000000': 'שחור', '#5f6368': 'אפור', '#d92d20': 'אדום', '#f97316': 'כתום', '#ffd400': 'צהוב', '#1f8f3a': 'ירוק', '#1a73e8': 'כחול', '#7c3aed': 'סגול', '#db2777': 'ורוד', '#ffffff': 'לבן' };
 function renderProps(){
-  const p = $('#props'); p.innerHTML = '';
+  // the panel is built again after every change: the keyboard focus stays on the same control
+  const p = $('#props'), focusable = () => [...p.querySelectorAll('button,input,select')], at = p.contains(document.activeElement) ? focusable().indexOf(document.activeElement) : -1;
+  buildProps(p);
+  if (at >= 0) focusable()[at]?.focus({ preventScroll: true });
+}
+function buildProps(p){
+  p.innerHTML = '';
   if (!S.pdf) return;
   const a = selAnnot();
   const type = a ? a.type : ({ areahl: 'highlight' }[S.tool] || S.tool);
@@ -3368,14 +3674,14 @@ function renderProps(){
   })[k];
   const swatchRow = (key, allowNone) => h('div', { class: 'swatches' },
     allowNone ? h('button', { class: 'sw none' + (!st[key] ? ' on' : ''), title: 'ללא', onclick: () => setStyle({ [key]: '' }) }) : null,
-    PALETTE.map(c => h('button', { class: 'sw' + (st[key] === c ? ' on' : ''), style: { background: c }, title: c, onclick: () => setStyle({ [key]: c }) })),
-    h('input', { type: 'color', value: st[key] || '#ffffff', onchange: e => setStyle({ [key]: e.target.value }) }));
+    PALETTE.map(c => h('button', { class: 'sw' + (st[key] === c ? ' on' : ''), style: { background: c }, title: COLOR_NAMES[c] || c, 'aria-label': COLOR_NAMES[c] || c, 'aria-pressed': String(st[key] === c), onclick: () => setStyle({ [key]: c }) })),
+    h('input', { type: 'color', 'aria-label': 'צבע אחר', value: st[key] || '#ffffff', onchange: e => setStyle({ [key]: e.target.value }) }));
   if (has('color')) p.append(h('div', { class: 'field' }, h('label', {}, type === 'text' ? 'צבע טקסט' : 'צבע'), swatchRow('color')));
   if (has('fill')) p.append(h('div', { class: 'field' }, h('label', {}, 'מילוי / רקע'), swatchRow('fill', true)));
   if (has('stroke')) p.append(h('div', { class: 'field' }, h('label', {}, `עובי קו: ${st.stroke}`),
-    h('input', { type: 'range', min: 0.5, max: 16, step: 0.5, value: st.stroke, onchange: e => setStyle({ stroke: +e.target.value }) })));
+    h('input', { type: 'range', 'aria-label': 'עובי קו', min: 0.5, max: 16, step: 0.5, value: st.stroke, onchange: e => setStyle({ stroke: +e.target.value }) })));
   if (has('opacity')) p.append(h('div', { class: 'field' }, h('label', {}, `אטימות: ${Math.round((st.opacity ?? 1) * 100)}%`),
-    h('input', { type: 'range', min: 0.1, max: 1, step: 0.05, value: st.opacity ?? 1, onchange: e => setStyle({ opacity: +e.target.value }) })));
+    h('input', { type: 'range', 'aria-label': 'אטימות', min: 0.1, max: 1, step: 0.05, value: st.opacity ?? 1, onchange: e => setStyle({ opacity: +e.target.value }) })));
   if (has('font')){
     const w = annotWeight(st), weights = fontWeights(st.font);
     if (st.font && !FONTS[st.font]) weights.length = 0;
@@ -3418,6 +3724,7 @@ function renderProps(){
 }
 
 /* ---------- dialogs ---------- */
+const KEEP_OPEN = Symbol('keep open');   // returned by a button's function: the dialog stays
 function modal(title, body, buttons){
   return new Promise(resolve => {
     const prevFocus = document.activeElement;
@@ -3425,7 +3732,7 @@ function modal(title, body, buttons){
     const bg = h('div', { class: 'modal-bg' });
     const close = v => { bg.remove(); try { prevFocus?.focus?.(); } catch {} resolve(v); };
     const m = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id }, h('h3', { id }, title), h('div', { class: 'mb' }, body),
-      h('div', { class: 'mf' }, buttons.map(([label, val, cls]) => h('button', { class: 'btn ' + (cls || ''), onclick: () => close(typeof val === 'function' ? val() : val) }, label))));
+      h('div', { class: 'mf' }, buttons.map(([label, val, cls]) => h('button', { class: 'btn ' + (cls || ''), onclick: () => { const v = typeof val === 'function' ? val() : val; if (v !== KEEP_OPEN) close(v); } }, label))));
     bg.append(m); bg.addEventListener('pointerdown', e => { if (e.target === bg) close(null); });
     bg.addEventListener('keydown', e => {
       e.stopPropagation();
@@ -3456,7 +3763,7 @@ async function watermarkDialog(){
   const range = h('input', { class: 'inp', value: '1-', dir: 'ltr' });
   const ok = await modal('הוספת סימן מים', h('div', {},
     fld('טקסט', text), h('div', { class: 'row2' }, fld('גודל', size), fld('זווית', angle), fld('צבע', color)),
-    fld('שקיפות', opacity), fld('גופן', font), fld('עמודים (למשל 1-, 2-5)', range)), [['הוספה', true, 'primary'], ['ביטול', false]]);
+    fld('אטימות', opacity), fld('גופן', font), fld('עמודים (למשל 1-, 2-5)', range)), [['הוספה', true, 'primary'], ['ביטול', false]]);
   if (ok && text.value.trim()) addWatermark({ text: text.value.trim(), size: +size.value || 72, angle: +angle.value || 0, color: color.value, opacity: +opacity.value, font: font.value, bold: true, range: range.value });
 }
 async function headerFooterDialog(){
@@ -3472,10 +3779,11 @@ async function headerFooterDialog(){
     fld('טקסט', text), h('div', { class: 'hint', style: { marginTop: '-6px', marginBottom: '10px' } }, 'משתנים: {n} מספר עמוד, {total} סך העמודים, {date} תאריך, {file} שם הקובץ'),
     fld('מיקום', pos), h('div', { class: 'row2' }, fld('גודל', size), fld('שוליים', margin), fld('מספר התחלתי', start), fld('צבע', color)),
     fld('גופן', font), fld('עמודים', range)), [['הוספה', true, 'primary'], ['ביטול', false]]);
-  if (ok && text.value.trim()) addHeaderFooter({ text: text.value, pos: pos.value, size: +size.value || 10, margin: +margin.value || 24, start: +start.value || 1, color: color.value, font: font.value, range: range.value });
+  if (ok && text.value.trim()) addHeaderFooter({ text: text.value, pos: pos.value, size: +size.value || 10, margin: +margin.value || 24, start: start.value.trim() === '' || !Number.isFinite(+start.value) ? 1 : Math.floor(+start.value), color: color.value, font: font.value, range: range.value });
 }
 async function propsDialog(){
-  const doc = await loadLibDoc(S.bytes);
+  if (S.encrypted){ toast(ENCRYPTED_MSG, 'err', 8000); return; }
+  const doc = await busy('קורא מאפיינים…', () => loadLibDoc(S.bytes)); if (!doc) return;   // a damaged file: busy() explained why
   const mk = v => h('input', { class: 'inp', dir: 'auto', value: v || '' });
   const title = mk(doc.getTitle()), author = mk(doc.getAuthor()), subject = mk(doc.getSubject()), keywords = mk(doc.getKeywords());
   const fmt = d => d ? d.toLocaleString('he-IL') : '—';
@@ -3499,11 +3807,11 @@ async function openSignatureDialog(fitBox = null, pageIdx = S.curPage){
   const pad = h('canvas', { class: 'sigpad', width: W * 2, height: H * 2, style: { width: '100%', maxWidth: W + 'px', aspectRatio: W + ' / ' + H, height: 'auto', touchAction: 'none' } });
   const ctx = pad.getContext('2d'); ctx.scale(2, 2); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   let color = '#0b2a8a', drawn = false, last = null;
-  pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); last = [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; drawn = true; });
+  pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); last = [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; });
   pad.addEventListener('pointermove', e => {
     if (!last) return; const r = pad.getBoundingClientRect(); const p = [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
     ctx.strokeStyle = color; ctx.lineWidth = 2.6 * (e.pressure && e.pointerType === 'pen' ? 0.5 + e.pressure : 1);
-    ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p;
+    ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p; drawn = true;   // a tap alone is not a signature
   });
   pad.addEventListener('pointerup', () => { last = null; }); pad.addEventListener('pointercancel', () => { last = null; });
   const typed = h('input', { class: 'inp', dir: 'auto', placeholder: 'או הקלד את שמך…' });
@@ -3516,8 +3824,8 @@ async function openSignatureDialog(fitBox = null, pageIdx = S.curPage){
   saved = Array.isArray(saved) ? saved.filter(x => typeof x === 'string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(x)) : [];
   let chosen = null;
   const savedBox = h('div', { class: 'saved-sigs' });
-  const renderSaved = () => { savedBox.innerHTML = ''; saved.forEach((src, k) => savedBox.append(h('div', { class: 's', role: 'button', tabindex: 0, title: 'שימוש בחתימה שמורה', onclick: () => { chosen = src; closeBtn.click(); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); chosen = src; closeBtn.click(); } } }, h('img', { src }),
-    h('button', { title: 'מחיקה', onclick: e => { e.stopPropagation(); saved.splice(k, 1); localStorage.setItem('pdfstudio.sigs', JSON.stringify(saved)); renderSaved(); } }, '×')))); };
+  const renderSaved = () => { savedBox.innerHTML = ''; saved.forEach((src, k) => savedBox.append(h('div', { class: 's', role: 'button', tabindex: 0, title: 'שימוש בחתימה שמורה', onclick: () => { chosen = src; closeBtn.click(); }, onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); chosen = src; closeBtn.click(); } } }, h('img', { src }),
+    h('button', { title: 'מחיקה', 'aria-label': 'מחיקת החתימה השמורה', onclick: e => { e.stopPropagation(); saved.splice(k, 1); localStorage.setItem('pdfstudio.sigs', JSON.stringify(saved)); renderSaved(); } }, '×')))); };
   renderSaved();
   const colors = h('div', { class: 'swatches' }, [['#0b2a8a', 'כחול'], ['#000000', 'שחור'], ['#c62828', 'אדום']].map(([c, cn]) => h('button', { class: 'sw' + (c === color ? ' on' : ''), 'aria-label': 'צבע ' + cn, title: cn, style: { background: c }, onclick: e => { color = c; $$('.sw', colors).forEach(x => x.classList.remove('on')); e.target.classList.add('on'); if (typed.value) typed.dispatchEvent(new Event('input')); } })));
   const remember = h('input', { type: 'checkbox' });   // off by default: a signature is kept only when the user asks
@@ -3528,14 +3836,13 @@ async function openSignatureDialog(fitBox = null, pageIdx = S.curPage){
       h('button', { class: 'btn', onclick: async () => { const [f] = await pickFiles('image/*'); if (f){ chosen = await normalizeImage(await readDataUrl(f)); closeBtn.click(); } } }, 'העלאת תמונה…')),
     typed, h('label', { class: 'row2', style: { marginTop: '8px' } }, remember, 'שמור את החתימה לשימוש חוזר (בדפדפן הזה בלבד)'),
     saved.length ? h('div', { style: { marginTop: '10px' } }, h('div', { class: 'flabel' }, 'חתימות שמורות:'), savedBox) : null);
-  const p = modal('חתימה', body, [['הוספה למסמך', 'ok', 'primary'], ['ביטול', null]]);
+  const p = modal('חתימה', body, [['הוספה למסמך', () => { if (chosen || drawn) return 'ok'; toast('צייר חתימה או הקלד את שמך'); return KEEP_OPEN; }, 'primary'], ['ביטול', null]]);
   closeBtn.addEventListener('click', () => $('.modal-bg .mf .btn')?.click());
   body.append(closeBtn);
   const res = await p;
   if (!res) return;
   let src = chosen;
   if (!src){
-    if (!drawn){ toast('לא צוירה חתימה'); return; }
     src = trimCanvas(pad);
     if (remember.checked && !saved.includes(src)){ saved.unshift(src); localStorage.setItem('pdfstudio.sigs', JSON.stringify(saved.slice(0, 6))); }
   }
@@ -3670,6 +3977,11 @@ async function ocrAsset(id, onProgress){
   // the file runs as code: it must be exactly the file this version was built with (not a proxy's page, not a changed copy in the cache)
   const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', out))].map(x => x.toString(16).padStart(2, '0')).join('');
   if (sha !== OCR_SHA[id]){ try { await (await caches.open('pdf-studio-ocr')).delete(res.url); } catch {} throw new Error('OCR_DOWNLOAD'); }
+  // kept for offline use from here too: on the first visit the service worker may not be in charge yet
+  try {
+    const c = await caches.open('pdf-studio-ocr');
+    if (!(await c.match(res.url))) await c.put(res.url, new Response(out, { headers: { 'content-type': res.headers.get('content-type') || 'application/octet-stream', 'content-length': String(out.length) } }));
+  } catch {}   // no room or no cache: it is downloaded again next time
   return out;
 }
 function bytesToB64(bytes){ let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
@@ -3732,7 +4044,7 @@ function drawInvisibleWord(page, vp, font, text, b){
 }
 
 async function ocrDialog(){
-  const scope = h('select', { class: 'inp' }, h('option', { value: 'cur' }, `העמוד הנוכחי (${S.curPage + 1})`), h('option', { value: 'all', selected: S.vps.length <= 30 }, `כל העמודים (${S.vps.length})`), h('option', { value: 'range' }, 'טווח עמודים…'));
+  const scope = h('select', { class: 'inp', 'aria-label': 'עמודים' }, h('option', { value: 'cur' }, `העמוד הנוכחי (${S.curPage + 1})`), h('option', { value: 'all', selected: S.vps.length <= 30 }, `כל העמודים (${S.vps.length})`), h('option', { value: 'range' }, 'טווח עמודים…'));
   const range = h('input', { class: 'inp', dir: 'ltr', value: '1-', hidden: true });
   scope.onchange = () => { range.hidden = scope.value !== 'range'; };
   const lang = h('select', { class: 'inp' }, h('option', { value: 'heb+eng' }, 'עברית + אנגלית'), h('option', { value: 'heb' }, 'עברית בלבד'), h('option', { value: 'eng' }, 'אנגלית בלבד'));
@@ -3778,6 +4090,9 @@ async function runOcr({ pages, langs, skipText, addLayer }){
       const vp = S.vps[i];
       const scale = Math.min(300 / 72, Math.sqrt(14e6 / (vp.width * vp.height)));
       const canvas = await renderToCanvas(i, scale, true);
+      // text the user covered or marked for removal is not read back into the document
+      const cx = canvas.getContext('2d'), cs = canvas.width / vp.width;
+      for (const a of S.annots) if (a.page === i && (a.type === 'whiteout' || a.type === 'redact')){ cx.fillStyle = '#fff'; cx.fillRect(a.x * cs, a.y * cs, a.w * cs, a.h * cs); }
       const { data } = await Promise.race([worker.recognize(canvas, {}, { text: true, blocks: true }), cancelP]);
       canvas.width = canvas.height = 0;
       const words = [];
@@ -3800,7 +4115,7 @@ async function runOcr({ pages, langs, skipText, addLayer }){
   if (addLayer && withWords.length){
     layered = await byteOp('מוסיף שכבת טקסט…', async doc => {
       const font = (await fontGetter(doc)('Alef', 400)).primary;
-      for (const r of withWords){ const page = doc.getPage(r.page); for (const w of r.words) drawInvisibleWord(page, S.vps[r.page], font, w.text, w); }
+      for (const r of withWords){ const page = unitPage(doc.getPage(r.page)); for (const w of r.words) drawInvisibleWord(page, S.vps[r.page], font, w.text, w); }
     }, { pages: withWords.map(r => r.page) });
   }
   showOcrResults(results, layered);
@@ -3812,7 +4127,7 @@ function showOcrResults(results, layered){
   ta.value = full || '(לא זוהה טקסט)';
   const avg = Math.round(results.reduce((s, r) => s + r.conf, 0) / results.length);
   modal('תוצאות הזיהוי', h('div', {},
-    h('div', { class: 'hint', style: { marginBottom: '8px' } }, `זוהו ${results.length} עמודים · רמת ביטחון ממוצעת ${avg}%` + (layered ? ' · הטקסט נוסף למסמך: עכשיו אפשר לחפש, לסמן ולהעתיק בו. שמור את המסמך כדי לשמור את השינוי.' : '')), ta),
+    h('div', { class: 'hint', style: { marginBottom: '8px' } }, `${results.length === 1 ? 'זוהה עמוד אחד' : `זוהו ${results.length} עמודים`} · רמת ביטחון ממוצעת ${avg}%` + (layered ? ' · הטקסט נוסף למסמך: עכשיו אפשר לחפש, לסמן ולהעתיק בו. שמור את המסמך כדי לשמור את השינוי.' : '')), ta),
     [['העתקה', () => { navigator.clipboard.writeText(ta.value).then(() => toast('הטקסט הועתק')); return null; }, 'primary'],
      ['הורדה כקובץ טקסט', () => { download(new Blob(['﻿' + ta.value], { type: 'text/plain;charset=utf-8' }), baseName(S.fileName) + ' - OCR.txt'); return null; }],
      ['סגירה', null]]);
@@ -3877,7 +4192,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -3967,6 +4282,89 @@ function removePageFields(doc, i){
   }
   return n;
 }
+/** the page (reference tag) a bookmark leads to */
+function outlineTargets(doc){
+  const N = PDFLib.PDFName.of, ctx = doc.context, cat = doc.catalog, named = new Map();
+  const isText = v => v instanceof PDFLib.PDFString || v instanceof PDFLib.PDFHexString || v instanceof PDFLib.PDFName;
+  const pageOf = d => { d = ctx.lookup(d); if (d instanceof PDFLib.PDFDict) d = d.lookup(N('D')); const r = d instanceof PDFLib.PDFArray && d.size() ? d.get(0) : null; return r instanceof PDFLib.PDFRef ? r.tag : null; };
+  const old = cat.lookup(N('Dests')); if (old instanceof PDFLib.PDFDict) for (const [k, v] of old.entries()) named.set(k.decodeText(), pageOf(v));
+  const names = cat.lookup(N('Names')), st = [names instanceof PDFLib.PDFDict ? names.get(N('Dests')) : null], seen = new Set();
+  while (st.length){
+    const n = ctx.lookup(st.pop()); if (!(n instanceof PDFLib.PDFDict) || seen.has(n)) continue; seen.add(n);
+    const kids = n.lookup(N('Kids')), list = n.lookup(N('Names'));
+    if (kids instanceof PDFLib.PDFArray) st.push(...kids.asArray());
+    if (list instanceof PDFLib.PDFArray) for (let k = 0; k + 1 < list.size(); k += 2){ const key = list.lookup(k); if (isText(key)) named.set(key.decodeText(), pageOf(list.get(k + 1))); }
+  }
+  return item => {
+    let d = item.lookup(N('Dest'));
+    if (!d){ const a = item.lookup(N('A')); if (a instanceof PDFLib.PDFDict && a.lookup(N('S'))?.toString() === '/GoTo') d = a.lookup(N('D')); }
+    return isText(d) ? named.get(d.decodeText()) : d ? pageOf(d) : null;
+  };
+}
+/** bookmarks that lead to the given pages (map: page tag -> page index): removed (what is under them moves up),
+    or, for a page that stays, renamed to its page number, so their title does not repeat what was removed */
+function cleanOutline(doc, pages, rename){
+  const N = PDFLib.PDFName.of, ctx = doc.context, rootRef = doc.catalog.get(N('Outlines')), root = ctx.lookup(rootRef);
+  if (!(root instanceof PDFLib.PDFDict)) return;
+  const target = outlineTargets(doc), seen = new Set();
+  const childrenOf = node => { const out = []; let r = node.get(N('First')); while (r instanceof PDFLib.PDFRef && !seen.has(r.tag)){ seen.add(r.tag); const d = ctx.lookup(r); if (!(d instanceof PDFLib.PDFDict)) break; out.push([r, d]); r = d.get(N('Next')); } return out; };
+  if (rename){
+    const st = [root];
+    while (st.length) for (const [, d] of childrenOf(st.pop())){ const t = target(d); if (pages.has(t)) d.set(N('Title'), PDFLib.PDFHexString.fromText('עמוד ' + (pages.get(t) + 1))); st.push(d); }
+    return;
+  }
+  let changed = false;
+  const visit = node => {   // -> the children that stay
+    const out = [];
+    for (const [r, d] of childrenOf(node)){ const kids = visit(d); if (pages.has(target(d))){ changed = true; out.push(...kids); } else out.push([r, d, kids]); }
+    return out;
+  };
+  const link = (ref, node, kids) => {
+    if (!kids.length){ for (const k of ['First', 'Last', 'Count']) node.delete(N(k)); return 0; }
+    let total = kids.length;
+    kids.forEach(([r, d, sub], k) => {
+      d.set(N('Parent'), ref);
+      k ? d.set(N('Prev'), kids[k - 1][0]) : d.delete(N('Prev'));
+      k + 1 < kids.length ? d.set(N('Next'), kids[k + 1][0]) : d.delete(N('Next'));
+      const c = link(r, d, sub); if (c > 0) total += c;
+    });
+    const closed = node !== root && (node.lookup(N('Count'))?.asNumber?.() ?? 0) < 0;
+    node.set(N('First'), kids[0][0]); node.set(N('Last'), kids[kids.length - 1][0]); node.set(N('Count'), ctx.obj(closed ? -total : total));
+    return closed ? 0 : total;
+  };
+  const top = visit(root); if (!changed) return;
+  if (!top.length){ doc.catalog.delete(N('Outlines')); return; }
+  link(rootRef instanceof PDFLib.PDFRef ? rootRef : ctx.register(root), root, top);
+}
+/** the structure tree of a tagged PDF repeats text (ActualText, Alt). gone: the parts of these pages are taken out.
+    page + mcids: the parts of that page whose text was edited lose their copy of it. Returns the references taken out. */
+function cleanStructure(doc, { gone = new Map(), page = null, mcids = null }){
+  const N = PDFLib.PDFName.of, ctx = doc.context, root = doc.catalog.lookup(N('StructTreeRoot')), out = [];
+  if (!(root instanceof PDFLib.PDFDict)) return out;
+  const seen = new Set();
+  const visit = (el, inherited) => {   // -> { drop, touched }
+    if (seen.has(el)) return {}; seen.add(el);
+    const own = el.get(N('Pg')), pg = own instanceof PDFLib.PDFRef ? own.tag : inherited;
+    const k = el.lookup(N('K')), kids = k instanceof PDFLib.PDFArray ? k.asArray().slice() : k === undefined ? [] : [el.get(N('K'))], keep = [];
+    let touched = false;
+    for (const raw of kids){
+      const v = ctx.lookup(raw); let r = {};
+      if (v instanceof PDFLib.PDFNumber) r = { drop: gone.has(pg), touched: pg === page && mcids?.has(v.asNumber()) };
+      else if (v instanceof PDFLib.PDFDict){
+        const type = v.lookup(N('Type'))?.toString();
+        if (type === '/MCR' || type === '/OBJR'){ const p = v.get(N('Pg')), t = p instanceof PDFLib.PDFRef ? p.tag : pg; r = { drop: gone.has(t), touched: type === '/MCR' && t === page && mcids?.has(v.lookup(N('MCID'))?.asNumber?.()) }; }
+        else r = visit(v, pg);
+      }
+      if (r.drop){ if (raw instanceof PDFLib.PDFRef) out.push(raw); touched = true; } else keep.push(raw);
+      if (r.touched) touched = true;
+    }
+    if (touched) for (const t of ['ActualText', 'Alt', 'E', 'T']) el.delete(N(t));
+    if (keep.length !== kids.length) keep.length ? el.set(N('K'), ctx.obj(keep)) : el.delete(N('K'));
+    return { drop: el !== root && !keep.length && (kids.length > 0 || gone.has(pg)), touched };
+  };
+  try { visit(root, null); } catch (e){ console.warn(e); dropDerivedText(doc); }   // too deep to follow: drop the whole tree
+  return out;
+}
 /** drops parts that can hold copies of the text of a redacted page */
 function dropDerivedText(doc){
   const cat = doc.catalog;
@@ -3977,17 +4375,18 @@ function dropDerivedText(doc){
 /* ---------- "remove hidden information" ---------- */
 function sanitizeDoc(doc, { metadata = true, attachments = true, scripts = true, comments = false } = {}){
   const cat = doc.catalog, N = PDFLib.PDFName.of, done = [];
+  /** deletes these keys from every dictionary in the file (direct objects cannot form cycles) */
+  const dropKeys = keys => { for (const [, obj] of doc.context.enumerateIndirectObjects()){ const st = [obj]; while (st.length){ const o = st.pop(); if (!o || o instanceof PDFLib.PDFRef) continue; const d = o instanceof PDFLib.PDFStream ? o.dict : o; if (d instanceof PDFLib.PDFDict) for (const k of keys) d.delete(N(k)); forEachChild(o, c => st.push(c)); } } };
   if (metadata){
     const info = doc.context.lookup(doc.context.trailerInfo.Info);
-    if (info instanceof PDFLib.PDFDict) for (const k of ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer', 'CreationDate', 'ModDate']) info.delete(N(k));
-    cat.delete(N('Metadata')); cat.delete(N('PieceInfo'));
-    for (const p of doc.getPages()){ p.node.delete(N('Metadata')); p.node.delete(N('PieceInfo')); }
+    if (info instanceof PDFLib.PDFDict) for (const k of [...info.keys()]) info.delete(k);   // also keys added by other programs (Company, Manager…)
+    dropKeys(['Metadata', 'PieceInfo', 'Thumb', 'LastModified']);   // of the document, its pages and every image in it (camera, place)
     done.push('פרטי המסמך (מחבר, כותרת, תוכנה) ומטא-נתונים');
   }
   const names = cat.lookup(N('Names'));
   if (attachments){
+    dropKeys(['AF', 'EF']);
     if (names instanceof PDFLib.PDFDict) names.delete(N('EmbeddedFiles'));
-    cat.delete(N('AF'));
     for (const p of doc.getPages()){
       const an = p.node.Annots(); if (!an) continue;
       for (let k = an.size() - 1; k >= 0; k--){ const a = an.lookup(k); if (a instanceof PDFLib.PDFDict && a.get(N('Subtype'))?.toString() === '/FileAttachment') an.remove(k); }
@@ -4003,8 +4402,8 @@ function sanitizeDoc(doc, { metadata = true, attachments = true, scripts = true,
     const bad = v => {
       const d = v instanceof PDFLib.PDFRef ? doc.context.lookup(v) : v;
       if (!(d instanceof PDFLib.PDFDict)) return false;
-      if (d.has(N('JS')) || BAD.includes(d.get(N('S'))?.toString())) return true;
-      if (d.get(N('S'))?.toString() === '/URI'){   // links: web and mail addresses only (no javascript:, file:…)
+      if (d.has(N('JS')) || BAD.includes(d.lookup(N('S'))?.toString())) return true;
+      if (d.lookup(N('S'))?.toString() === '/URI'){   // links: web and mail addresses only (no javascript:, file:…)
         const u = d.lookup(N('URI')); const s = u instanceof PDFLib.PDFString || u instanceof PDFLib.PDFHexString ? u.decodeText() : '';
         return !/^\s*(https?:|mailto:)/i.test(s);
       }
@@ -4047,8 +4446,8 @@ async function sanitizeDialog(){
     mL, atL, scL, cmL), [['הסרה', true, 'primary'], ['ביטול', false]]);
   if (!ok) return;
   let done = [];
-  await byteOp('מסיר מידע מוסתר…', async doc => { done = sanitizeDoc(doc, { metadata: m.checked, attachments: at.checked, scripts: sc.checked, comments: cm.checked }); });
-  toast('הוסרו: ' + (done.join(', ') || 'תוכן ישן שלא מוצג'));
+  const ran = await byteOp('מסיר מידע מוסתר…', async doc => { done = sanitizeDoc(doc, { metadata: m.checked, attachments: at.checked, scripts: sc.checked, comments: cm.checked }); });
+  if (ran) toast('הוסרו: ' + (done.join(', ') || 'תוכן ישן שלא מוצג'));
 }
 
 /* ---------- encrypted PDFs ----------
@@ -4061,6 +4460,11 @@ function isEncryptedBytes(bytes){
   const txt = s => new TextDecoder('latin1').decode(s);
   const re = /\/Encrypt\s*(\d+\s+\d+\s+R|<<)/;
   return re.test(txt(tail)) || (n > 1048576 && re.test(txt(bytes.subarray(0, 1048576))));
+}
+/** the text search above can be fooled (a comment, an attached file): the parsed file decides. A file that can't be parsed stays locked. */
+async function isReallyEncrypted(bytes){
+  if (!isEncryptedBytes(bytes)) return false;
+  try { return (await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })).isEncrypted; } catch { return true; }
 }
 async function loadEditable(bytes, what = 'המסמך'){
   let doc;
@@ -4077,7 +4481,9 @@ async function loadEditable(bytes, what = 'המסמך'){
 /** a new, unencrypted copy built from the page images (text can be restored with OCR) */
 async function editableCopy(){
   if (!S.pdf) return;
-  await busy('יוצר עותק לעריכה…', async () => {
+  if (docLocked()) return;
+  const name = baseName(S.fileName);
+  const copy = await withDoc(() => busy('יוצר עותק לעריכה…', async () => {
     const doc = await PDFLib.PDFDocument.create(), scale = 200 / 72;
     for (let i = 0; i < S.vps.length; i++){
       status(`יוצר עותק לעריכה… עמוד ${i + 1} מתוך ${S.vps.length}`); progress(i, S.vps.length); checkCancel();
@@ -4087,8 +4493,12 @@ async function editableCopy(){
       const vp = S.vps[i];
       doc.addPage([vp.width, vp.height]).drawImage(img, { x: 0, y: 0, width: vp.width, height: vp.height });
     }
-    await openBytes(await doc.save(), baseName(S.fileName) + ' (עותק לעריכה).pdf');
-  }, { cancellable: true });
+    return doc.save();
+  }, { cancellable: true }));
+  if (!copy) return;   // cancelled or failed
+  const added = clone(S.annots);   // covers, marks and other items that are not saved yet move to the copy
+  await openBytes(copy, name + ' (עותק לעריכה).pdf');
+  if (added.length && S.bytes === copy){ S.annots = added; S.dirty = true; renderAllAnnots(); updateQuick(); }
   toast('נוצר עותק לעריכה. כדי שהטקסט יהיה ניתן לחיפוש ולבחירה, הרץ זיהוי טקסט (OCR).', 'ok', 7000);
 }
 function encryptedNotice(){
@@ -4320,6 +4730,17 @@ function csRemove(st, bytes, res, ctm0, depth){
   let gs = { ctm: ctm0, font: null, fs: 0, tc: 0, tw: 0, th: 1, tl: 0, rise: 0, tr: 0 };
   const stack = []; let tm = M_ID, tlm = M_ID;
   const edits = [];
+  // marked content around the letters (BDC … EMC) may repeat them in ActualText: that copy is removed with them
+  const marked = [], TEXT_KEYS = ['ActualText', 'Alt', 'E'], props = dictOf(res, 'Properties');
+  const unmark = () => { for (const m of marked){
+    if (!m || m.done) continue; m.done = true;
+    const p = m.args[1]; let mcid = null, had = false;
+    if (p?.dict){ for (let k = 0; k + 1 < p.dict.length; k += 2){ const key = p.dict[k]?.name; if (key === 'MCID') mcid = p.dict[k + 1]; if (TEXT_KEYS.includes(key)) had = true; } }
+    else if (p?.name){ const d = props && ctx.lookup(props.get(N(p.name))); if (d instanceof PDFLib.PDFDict){ mcid = d.lookup(N('MCID'))?.asNumber?.() ?? null; for (const t of TEXT_KEYS) d.delete(N(t)); } }
+    if (mcid !== null && depth === 0) st.mcids.add(mcid);
+    if (had) edits.push({ s: m.s, e: m.e, text: `/${m.args[0]?.name || 'Span'} ` + (mcid !== null ? `<< /MCID ${mcid} >> BDC` : 'BMC') });
+  } };
+  const used = xobjs && (st.uses.get(xobjs) || st.uses.set(xobjs, new Map()).get(xobjs));   // name -> how the page still uses it
   const { x1, y1, x2, y2 } = st.rect;
   const nums = a => a.map(v => (typeof v === 'number' ? v : 0));
   const td = (tx, ty) => { tlm = mMul([1, 0, 0, 1, tx, ty], tlm); tm = tlm; };
@@ -4349,7 +4770,7 @@ function csRemove(st, bytes, res, ctm0, depth){
     }
     if (sawInside && (!f || f.bad || !k)) st.unsupported = true;
     if (!removed) return;
-    st.removed += removed;
+    st.removed += removed; unmark();
     if (gs.tr % 4 !== 3) st.visible += removed;   // render modes 3 and 7 draw nothing
     const arrTxt = parts.map(p => (typeof p === 'number' ? fmtNum(p) : hexStr(p))).join(' ');
     edits.push({ s: op.s, e: op.e, text: `${prefix}[${arrTxt}] TJ` });
@@ -4385,51 +4806,84 @@ function csRemove(st, bytes, res, ctm0, depth){
         gs.tw = +a[0] || 0; gs.tc = +a[1] || 0; td(0, -gs.tl);
         show(op, [a[2]], `${fmtNum(gs.tw)} Tw ${fmtNum(gs.tc)} Tc T* `); break;
       }
+      case 'BMC': marked.push(null); break;
+      case 'BDC': marked.push(op); break;
+      case 'EMC': marked.pop(); break;
       case 'Do': {
-        if (depth >= 6 || !xobjs) break;
+        if (!xobjs) break;
+        const use = used.get(a[0]?.name) || { kept: 0, ref: null }; use.kept++; used.set(a[0]?.name, use);
+        if (depth >= 6) break;
         if ((st.forms = (st.forms || 0) + 1) > 2000) throw new Error('page too complex to edit');
         const name = a[0]?.name; if (!name) break;
         const ref = xobjs.get(N(name)), x = ctx.lookup(ref);
         if (!(x instanceof PDFLib.PDFRawStream) || x.dict.get(N('Subtype'))?.decodeText?.() !== 'Form') break;
         const m = x.dict.lookup(N('Matrix'));
         const mat = m instanceof PDFLib.PDFArray ? m.asArray().map(v => ctx.lookup(v)?.asNumber?.() ?? 0) : M_ID;
-        const fres = x.dict.lookup(N('Resources')); const childRes = fres instanceof PDFLib.PDFDict ? fres : res;
+        const fres = x.dict.lookup(N('Resources')); const childRes = fres instanceof PDFLib.PDFDict ? ownResources(ctx, fres) : res;
         let inner; try { inner = csBytes(st.doc, x); } catch { break; }
         const out = csRemove(st, inner, childRes, mMul(mat, gs.ctm), depth + 1);
         if (!out) break;
         // the form may be drawn elsewhere too: this page gets its own edited copy
         const dict = {};
-        for (const [key, v] of x.dict.entries()){ const kk = key.decodeText(); if (!['Length', 'Filter', 'DecodeParms'].includes(kk)) dict[kk] = v; }
+        for (const [key, v] of x.dict.entries()){ const kk = key.decodeText(); if (!['Length', 'Filter', 'DecodeParms', 'PieceInfo', 'Metadata'].includes(kk)) dict[kk] = v; }
+        if (childRes !== res) dict.Resources = childRes;
         const copy = ctx.register(ctx.flateStream(out, dict));
         let nn = 0; while (xobjs.has(N('PSEd' + nn))) nn++;
         xobjs.set(N('PSEd' + nn), copy);
         edits.push({ s: op.s, e: op.e, text: `/PSEd${nn} Do` });
+        use.kept--; use.ref = ref; used.set('PSEd' + nn, { kept: 1, ref: null }); unmark();
         break;
       }
     }
   }
   if (!edits.length) return null;
   const enc = new TextEncoder(), pieces = []; let pos = 0;
-  for (const ed of edits){ pieces.push(bytes.subarray(pos, ed.s), enc.encode(' ' + ed.text + '\n')); pos = ed.e; }
+  for (const ed of edits.sort((p, q) => p.s - q.s)){ pieces.push(bytes.subarray(pos, ed.s), enc.encode(' ' + ed.text + '\n')); pos = ed.e; }
   pieces.push(bytes.subarray(pos));
   const out = new Uint8Array(pieces.reduce((n, p) => n + p.length, 0)); let o = 0;
   for (const p of pieces){ out.set(p, o); o += p.length; }
   return out;
 }
 
+/** a copy of a resource dictionary whose list of forms can be changed without touching other pages */
+function ownResources(ctx, res){
+  const N = PDFLib.PDFName.of, copy = res.clone(ctx), x = res.lookup(N('XObject'));
+  if (x instanceof PDFLib.PDFDict) copy.set(N('XObject'), x.clone(ctx));
+  return copy;
+}
+/** after forms were replaced by edited copies: the original form must not stay listed (and so saved) where nothing draws it */
+function dropReplacedForms(doc, st, page){
+  const N = PDFLib.PDFName.of, ctx = doc.context, refs = new Set();
+  for (const [xobjs, names] of st.uses) for (const [name, u] of names) if (u.ref){ if (!u.kept) xobjs.delete(N(name)); if (u.ref instanceof PDFLib.PDFRef) refs.add(u.ref.tag); }
+  if (!refs.size) return;
+  // pages often share one list of resources: a page that lists the form but does not draw it lets go of it
+  const lists = new Map();
+  for (const p of doc.getPages()){
+    if (p.ref === page.ref) continue;
+    const r = p.node.Resources(), x = r?.lookup(N('XObject')); if (!(x instanceof PDFLib.PDFDict)) continue;
+    const names = [...x.entries()].filter(([, v]) => v instanceof PDFLib.PDFRef && refs.has(v.tag)).map(([k]) => k); if (!names.length) continue;
+    const l = lists.get(x) || { names, drawn: new Set() }; lists.set(x, l);
+    try { const c = p.node.get(N('Contents')); if (c) for (const op of csParse(csBytes(doc, c))) if (op.op === 'Do' && op.args[0]?.name) l.drawn.add(op.args[0].name); } catch { names.forEach(k => l.drawn.add(k.decodeText())); }
+  }
+  for (const [x, l] of lists) for (const k of l.names) if (!l.drawn.has(k.decodeText())) x.delete(k);
+}
 /** Removes the text inside `rect` (PDF page space) from page `i` of `doc`.
     Returns how many letters were removed, how many of them were visible, and whether some text there
     could not be read (an unusual font encoding). */
 function removeTextInRect(doc, i, rect){
   const N = PDFLib.PDFName.of;
   const page = doc.getPage(i);
-  const st = { doc, rect, removed: 0, visible: 0, unsupported: false, fontCache: new Map() };
+  const st = { doc, rect, removed: 0, visible: 0, unsupported: false, fontCache: new Map(), mcids: new Set(), uses: new Map() };
   const contents = page.node.get(N('Contents'));
   if (!contents) return st;
-  let res = page.node.Resources();
-  if (!res){ res = doc.context.obj({}); page.node.set(N('Resources'), res); }
+  const res = ownResources(doc.context, page.node.Resources() || doc.context.obj({}));
   const out = csRemove(st, csBytes(doc, contents), res, M_ID, 0);
-  if (out) page.node.set(N('Contents'), doc.context.register(doc.context.flateStream(out)));
+  if (out){
+    page.node.set(N('Contents'), doc.context.register(doc.context.flateStream(out))); page.node.set(N('Resources'), res);
+    dropReplacedForms(doc, st, page);
+    for (const k of ['Thumb', 'PieceInfo', 'Metadata']) page.node.delete(N(k));   // a picture of the old page, and private copies kept by other programs
+    if (st.mcids.size) cleanStructure(doc, { page: page.ref.tag, mcids: st.mcids });
+  }
   return st;
 }
 
@@ -4486,7 +4940,9 @@ function maxObjectNumber(bytes, doc){
 async function liveDoc(bytes){
   if (liveState && liveState.bytes === bytes){
     // pdf-lib keeps the page list and the form between calls, and removePage does not refresh them: read them again
-    const d = liveState.doc; d.pageCache?.invalidate(); d.formCache?.invalidate(); d.pageCount = undefined;
+    const d = liveState.doc; d.pageCache?.invalidate(); d.formCache?.invalidate(); d.pageCount = undefined; REF_OF.delete(d);
+    // a page remembers the content stream it drew into, but its bytes were already written: new drawing needs a new stream
+    for (const p of d.getPages()){ p.contentStream = undefined; p.contentStreamRef = undefined; }
     return d;
   }
   liveState = null;
