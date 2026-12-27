@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EcVDsT8M21FOLwaFWMhBXuMv6oIljbQmzehoYjG62m4=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Of4DaTHh0phsuVV5B+QceQe6N8DN7vnlvt6V3J35Gqg=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PDF סטודיו</title>
@@ -2632,7 +2632,7 @@ async function saveDoc(saveAs = false){
     formEditStarted = null;
     S.dirty = !current; S.savedLen = current ? S.undo.length : saved.undoLen;
     document.title = S.fileName + ' · PDF סטודיו';
-    updateQuick(); renderProps();
+    updateQuick(); renderProps(); docIdle().then(recoveryNow);
     toast(downloaded ? `המסמך הורד לתיקיית ההורדות: ${withPdfExt(S.fileName)}` : 'המסמך נשמר: ' + S.fileName, 'info', 4500);
   }));
 }
@@ -3505,6 +3505,7 @@ function appMenu(anchor){
     { icon: 'info', label: 'מאפייני מסמך', disabled: !S.pdf, run: C.docProps },
     { icon: 'clear', label: 'הסרת מידע מוסתר', disabled: !S.pdf, run: () => sanitizeDialog() },
     { icon: 'newdoc', label: 'יצירת עותק לעריכה (למסמך מוצפן או פגום)', disabled: !S.pdf, run: () => editableCopy() },
+    { icon: 'undo', label: 'שחזור אוטומטי', run: () => recoveryDialog() },
     { icon: 'trash', label: 'מחיקת הנתונים השמורים בדפדפן', run: () => clearSavedData() },
     { icon: 'font', label: 'גופנים', run: () => fontsDialog() },
     { icon: 'clear', label: 'סגירת המסמך', disabled: !S.pdf, run: () => closeDoc() }, '-',
@@ -3571,7 +3572,7 @@ function renderQuick(){
 function updateQuick(){
   const set = (id, en) => { const el = $('#' + id); if (el) el.disabled = !en; };
   set('qUndo', S.undo.length); set('qRedo', S.redo.length); set('qSaveAs', !!S.pdf); set('qPrint', !!S.pdf); set('btnSavePill', !!S.pdf);
-  renderDocTabs();
+  renderDocTabs(); recoverySoon();
   $('#pageacts').hidden = !S.pdf;
 }
 function renderPageActs(){
@@ -3582,7 +3583,8 @@ function renderPageActs(){
 }
 
 /** closes one tab (the one on screen by default); asks first when it has unsaved changes */
-async function closeDoc(i = curDoc){
+async function closeDoc(i = curDoc){ try { return await closeDocNow(i); } finally { recoveryNow(); } }   // its recovery copy goes with it
+async function closeDocNow(i){
   if (!S.pdf || i < 0 || !DOCS[i] || docLocked()) return;
   const back = i === curDoc ? null : DOCS[curDoc];   // the tab to come back to
   const d = DOCS[i];
@@ -4019,6 +4021,7 @@ function initUI(){
     initUI();
     window.__appReady = true;
     $('#boot').remove();
+    offerRecovery();
   } catch (e){
     console.error(e);
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4270,7 +4273,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -4591,18 +4594,20 @@ function isSignedBytes(b){
   return /\/ByteRange\s*\[/.test(tail) && /\/Type\s*\/Sig\b|\/FT\s*\/Sig\b/.test(tail);
 }
 
-/** everything the app keeps in this browser (never documents): show it and delete it on request */
+/** everything the app keeps in this browser: show it and delete it on request */
 async function clearSavedData(){
   let sigs = 0; try { sigs = JSON.parse(localStorage.getItem('pdfstudio.sigs') || '[]').length; } catch {}
   const author = localStorage.getItem('pdfstudio.author');
   let fonts = []; try { fonts = [...new Set((await fontDB.all()).map(r => r.family))]; } catch {}
-  const items = [sigs ? `${sigs} חתימות שמורות` : null, author ? `שם המחבר להערות ("${author}")` : null, fonts.length ? `גופנים שהורדו או נוספו: ${fonts.join(', ')}` : null].filter(Boolean);
-  if (!items.length){ modal('נתונים שמורים', h('div', { style: { maxWidth: '420px', lineHeight: 1.6 } }, 'האפליקציה לא שומרת כרגע שום נתון בדפדפן הזה. המסמכים עצמם אף פעם לא נשמרים בדפדפן.'), [['סגירה', null, 'primary']]); return; }
+  let copies = 0; try { await recoveryNow(); copies = (await recoveryDB.list()).length; } catch {}
+  const items = [copies ? countOf(copies, 'עותק אחד לשחזור של מסמך שלא נשמר', 'עותקים לשחזור של מסמכים שלא נשמרו') : null, sigs ? `${sigs} חתימות שמורות` : null, author ? `שם המחבר להערות ("${author}")` : null, fonts.length ? `גופנים שהורדו או נוספו: ${fonts.join(', ')}` : null].filter(Boolean);
+  if (!items.length){ modal('נתונים שמורים', h('div', { style: { maxWidth: '420px', lineHeight: 1.6 } }, 'האפליקציה לא שומרת כרגע שום נתון בדפדפן הזה.'), [['סגירה', null, 'primary']]); return; }
   const ok = await modal('מחיקת הנתונים השמורים', h('div', { style: { maxWidth: '440px', lineHeight: 1.6 } },
     h('div', {}, 'בדפדפן הזה שמורים:'), h('ul', { style: { margin: '6px 18px' } }, items.map(t => h('li', {}, t))),
-    h('div', { class: 'hint' }, 'המסמכים עצמם אף פעם לא נשמרים בדפדפן. המחיקה אינה ניתנת לביטול.')),
+    h('div', { class: 'hint' }, 'מחיקת עותקי השחזור לא נוגעת בקבצים שבמכשיר ולא במסמכים שפתוחים עכשיו. המחיקה אינה ניתנת לביטול.')),
     [['מחיקה', true, 'danger'], ['ביטול', null]]);
   if (!ok) return;
+  if (copies) await clearRecovery().catch(e => console.warn(e));
   localStorage.removeItem('pdfstudio.sigs'); localStorage.removeItem('pdfstudio.author');
   for (const f of fonts){ try { await fontDB.del(f); } catch {} if (FONTS[f]?.source !== 'builtin') delete FONTS[f]; }
   renderProps(); toast('הנתונים השמורים נמחקו');
@@ -5085,6 +5090,152 @@ async function appendUpdate(doc, base){
   fromUpdate.add(out);
   return out;
 }
+
+;
+/* ---------- automatic recovery ----------
+   Documents with unsaved changes are copied to IndexedDB in this browser, a moment after every change. When the app
+   closed without saving (a crash, a power cut, a tab the phone dropped) the next start offers to go on from there.
+   A copy lives only as long as the changes are unsaved: saving or closing the document deletes it.
+   Encrypted documents are never copied. */
+const RECOVERY = { DAYS: 7, MAX: 300e6, WAIT: 1500, session: uid() + uid(), known: new Set(), timer: 0, due: 0, chain: Promise.resolve(), held: null, told: false };
+const recoveryOn = () => { try { return localStorage.getItem('pdfstudio.recovery') !== 'off'; } catch { return false; } };
+const recoveryDB = {
+  db: null,
+  open(){
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('pdfstudio-recovery', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('docs', { keyPath: 'id' }); r.result.createObjectStore('files'); };
+      r.onsuccess = () => { this.db = r.result; this.db.onclose = () => { this.db = null; }; res(this.db); }; r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
+    });
+  },
+  /** the details of a document and its file change together or not at all */
+  async tx(mode, fn){ const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction(['docs', 'files'], mode, { durability: 'strict' }), out = fn(t.objectStore('docs'), t.objectStore('files')); t.oncomplete = () => res(out?.result); t.onerror = t.onabort = () => rej(t.error); }); },
+  list(){ return this.tx('readonly', d => d.getAll()); },
+  file(id){ return this.tx('readonly', (d, f) => f.get(id)); },
+  put(rec, bytes){ return this.tx('readwrite', (d, f) => { d.put(rec); if (bytes) f.put(bytes, rec.id); }); },
+  del(ids){ return this.tx('readwrite', (d, f) => { for (const id of ids){ d.delete(id); f.delete(id); } }); },
+};
+
+/** while a window is open it holds a lock with its name: copies of a window that is still open are not offered elsewhere */
+const lockName = session => 'pdfstudio-recovery-' + session;
+function holdSession(){
+  return RECOVERY.held ||= navigator.locks ? new Promise(res => { navigator.locks.request(lockName(RECOVERY.session), () => { res(); return new Promise(() => {}); }).catch(res); }) : Promise.resolve();
+}
+
+/** something changed: copy soon (a big file, whose copy takes the disk some time, less often) */
+function recoverySoon(){
+  if (RECOVERY.timer) return;
+  RECOVERY.timer = setTimeout(() => { RECOVERY.timer = 0; recoveryNow(); }, Math.max(RECOVERY.WAIT, RECOVERY.due - Date.now()));
+}
+function recoveryNow(){ return RECOVERY.chain = RECOVERY.chain.then(recoverySync).catch(e => console.warn('recovery', e)); }
+async function recoverySync(){
+  if (docBusy) return recoverySoon();   // in the middle of an operation the file and its items may not match
+  const on = recoveryOn(), keep = new Set();
+  for (const d of [...DOCS]){
+    if (docBusy) return recoverySoon();
+    const cur = d === DOCS[curDoc], s = cur ? S : d, id = d.recoveryId ||= RECOVERY.session + '|' + uid(), was = d.recovered;
+    if (!on || !s.dirty || !s.bytes || s.encrypted || s.password) continue;
+    if (s.bytes.length > RECOVERY.MAX){ recoveryTooBig(); continue; }
+    keep.add(id);
+    if (!cur && was && was.annots === s.annots && was.values === s.formValues && was.bytes === s.bytes) continue;   // a tab in the background does not change
+    const annots = clone(s.annots), typing = cur && $('.an-text.editing'), a = typing && annots.find(x => x.id === typing.dataset.aid);
+    if (a) a.text = typing.innerText.replace(/\n$/, '');   // also the text that is being typed right now
+    const values = { ...s.formValues }, print = JSON.stringify([annots, values, s.fileName]);
+    if (was && was.bytes === s.bytes && was.print === print) continue;
+    // everything is read before the first wait: S may show another document afterwards
+    const now = { bytes: s.bytes, print, annots: s.annots, values: s.formValues }, fresh = was?.bytes !== now.bytes;
+    const rec = { id, session: RECOVERY.session, name: s.fileName, page: s.curPage, savedAt: Date.now(), annots, values, history: fromUpdate.has(now.bytes) };
+    await holdSession();
+    try {
+      RECOVERY.known.add(id);
+      await recoveryDB.put(rec, fresh ? now.bytes : null);
+      d.recovered = now; if (fresh) RECOVERY.due = Date.now() + Math.min(60000, now.bytes.length / 2000);
+    } catch (e){
+      console.warn('recovery copy', e); d.recovered = null; keep.delete(id);   // no room: an old copy would bring back an old state
+      if (e?.name === 'QuotaExceededError') recoveryTooBig();
+    }
+  }
+  const gone = [...RECOVERY.known].filter(id => !keep.has(id));
+  if (gone.length){ await recoveryDB.del(gone); for (const id of gone) RECOVERY.known.delete(id); for (const d of DOCS) if (gone.includes(d.recoveryId)) d.recovered = null; }
+}
+function recoveryTooBig(){
+  if (RECOVERY.told) return; RECOVERY.told = true;
+  toast('המסמך גדול מדי לשחזור אוטומטי במכשיר הזה. כדאי לשמור לעיתים קרובות.', 'warn', 7000);
+}
+
+/** copies left by windows that are no longer open; each is claimed, so two windows do not offer the same one */
+async function recoveryLeftovers(){
+  const all = await recoveryDB.list(), old = all.filter(r => Date.now() - r.savedAt > RECOVERY.DAYS * 864e5);
+  if (old.length) await recoveryDB.del(old.map(r => r.id));
+  const out = [], release = [];
+  for (const session of new Set(all.filter(r => !old.includes(r) && r.session !== RECOVERY.session).map(r => r.session))){
+    const mine = !navigator.locks || await new Promise(res => navigator.locks.request(lockName(session), { ifAvailable: true }, lock => { res(!!lock); return lock && new Promise(done => release.push(done)); }).catch(() => res(false)));
+    if (mine) out.push(...all.filter(r => r.session === session));
+  }
+  return { list: out.filter(r => !old.includes(r)).sort((a, b) => a.savedAt - b.savedAt), release: () => release.forEach(f => f()) };
+}
+function whenText(t){
+  const d = new Date(t), day = x => new Date(x).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5), time = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  return (n === 0 ? 'היום' : n === 1 ? 'אתמול' : d.toLocaleDateString('he-IL')) + ' בשעה ' + time;
+}
+async function offerRecovery(){
+  if (!recoveryOn()) return;
+  let left; try { left = await recoveryLeftovers(); } catch (e){ console.warn('recovery', e); return; }
+  const { list, release } = left;
+  try {
+    if (!list.length) return;
+    const c = await modal('להמשיך מאיפה שהפסקת?', h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
+      h('div', { style: { marginBottom: '10px' } }, list.length === 1 ? 'האפליקציה נסגרה לפני שהשינויים במסמך הזה נשמרו:' : 'האפליקציה נסגרה לפני שהשינויים במסמכים האלה נשמרו:'),
+      h('div', { class: 'list' }, list.map(r => h('div', { class: 'item', style: { cursor: 'default' } }, h('div', { dir: 'auto', style: { fontWeight: 600, overflowWrap: 'anywhere' } }, baseName(r.name)), h('div', { class: 'meta' }, 'עותק מ' + whenText(r.savedAt))))),
+      h('div', { class: 'hint', style: { marginTop: '10px' } }, `העותק נמצא רק במכשיר הזה, ונמחק לבד אחרי ${RECOVERY.DAYS} ימים.`)),
+      [['שחזור', 'restore', 'primary'], ['לא עכשיו', null], [list.length === 1 ? 'מחיקת העותק' : 'מחיקת העותקים', 'delete', 'danger']]);
+    if (c === 'delete'){ await recoveryDB.del(list.map(r => r.id)); toast(list.length === 1 ? 'העותק נמחק' : 'העותקים נמחקו'); }
+    if (c === 'restore') await restoreDocs(list);
+  } catch (e){ console.warn('recovery', e); toast('השחזור נכשל: ' + e.message, 'err'); }
+  finally { release(); }
+}
+async function restoreDocs(list){
+  let n = 0; const failed = [];
+  for (const r of list){
+    try {
+      const bytes = await recoveryDB.file(r.id); if (!bytes) throw new Error('missing file');
+      if (r.history) fromUpdate.add(bytes);   // still carries replaced content: it is written whole when saved
+      await busy('משחזר…', () => openBytes(bytes, r.name));
+      S.annots = r.annots; S.formValues = {}; for (const [k, v] of Object.entries(r.values)) putFormValue(k, v);
+      S.dirty = true; S.savedLen = -1;   // no undo step leads back to a saved state
+      renderAllAnnots(); syncFormInputs(); updateQuick(); refreshSide(true);
+      if (r.page) goToPage(clamp(r.page, 0, S.vps.length - 1));
+      await recoveryNow();   // this window's own copy is written before the old one goes
+      if (DOCS[curDoc].recovered) await recoveryDB.del([r.id]);
+      n++;
+    } catch (e){ console.warn('restore', r.name, e); failed.push(r.name); }
+  }
+  if (n) toast(`${n === 1 ? 'המסמך שוחזר' : `שוחזרו ${n} מסמכים`}. השינויים עדיין לא נשמרו לקובץ: לחץ "שמירה".`, 'ok', 7000);
+  if (failed.length) toast('לא ניתן היה לשחזר: ' + failed.join(', '), 'err', 8000);
+}
+async function recoveryDialog(){
+  const box = h('input', { type: 'checkbox', checked: recoveryOn() });
+  const ok = await modal('שחזור אוטומטי', h('div', { style: { maxWidth: '460px', lineHeight: 1.6 } },
+    h('label', { class: 'row2', style: { marginBottom: '10px', fontWeight: 600 } }, box, 'לשמור עותק לשחזור בזמן העבודה'),
+    h('div', { class: 'hint' }, 'אם האפליקציה נסגרת לפני ששמרת, בפתיחה הבאה תוצע לך אפשרות להמשיך מאותו מקום. העותק נשמר רק בדפדפן במכשיר הזה, ונמחק כששומרים או סוגרים את המסמך. מסמכים מוצפנים לא מועתקים.'),
+    h('div', { class: 'hint', style: { marginTop: '8px' } }, 'במחשב שאנשים אחרים משתמשים בו כדאי לכבות.')), [['אישור', true, 'primary'], ['ביטול', null]]);
+  if (!ok || box.checked === recoveryOn()) return;
+  if (box.checked){ localStorage.removeItem('pdfstudio.recovery'); recoverySoon(); toast('השחזור האוטומטי פועל'); return; }
+  localStorage.setItem('pdfstudio.recovery', 'off'); await clearRecovery();
+  toast('השחזור האוטומטי כבוי, והעותקים נמחקו');
+}
+/** deletes every copy, also of other windows */
+async function clearRecovery(){
+  await RECOVERY.chain;
+  await recoveryDB.tx('readwrite', (d, f) => { d.clear(); f.clear(); });
+  RECOVERY.known.clear(); for (const d of DOCS) d.recovered = null;
+}
+
+for (const ev of ['pointerup', 'keyup', 'input', 'drop']) addEventListener(ev, () => { if (DOCS.length || RECOVERY.known.size) recoverySoon(); }, true);
+// a phone may drop a hidden tab without a word: copy right away
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && DOCS.length) recoveryNow(); });
+addEventListener('pagehide', () => { if (DOCS.length) recoveryNow(); });
 
 </script>
 </body>
