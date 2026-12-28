@@ -1,5 +1,5 @@
 /* PDF Studio service worker: keeps the app available offline and updates it in the background. */
-const VERSION = '1.11.0-20261228153257';
+const VERSION = '1.11.1-20261228170932';
 const CACHE = 'pdf-studio-' + VERSION;
 const FILES = ['./index.html', './manifest.webmanifest', './icons/icon-48.png', './icons/icon-192.png', './icons/icon-512.png', './privacy.html', './licenses.html'];
 // the OCR engine is downloaded on first use; its folder is named by its content, so it is kept across app updates
@@ -15,8 +15,11 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pdf-studio-') && k !== CACHE && k !== OCR_CACHE && k !== SHARED_CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+// the private version lives in a folder of this site and has a service worker, files and data of its own
+const PRIVATE = new URL('./private/', self.registration.scope).href;
 self.addEventListener('fetch', e => {
   const req = e.request;
+  if (req.url.startsWith(PRIVATE)) return;
   if (req.method === 'POST' && new URL(req.url).pathname === new URL("./share", self.registration.scope).pathname) return e.respondWith(receiveShare(req));
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;   // fonts from the internet etc. go straight to the network
   if (/\/ocr\/[0-9a-f]+\//.test(new URL(req.url).pathname)) return e.respondWith((async () => {

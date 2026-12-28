@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hLzQXrrINfOjJCPG+28R4bySuD/ImaZCB1GFTTEkAtI=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-boqzP1ZwrIV6n7Z6GjnLLlRadawkfHGNzftuFEXsAWQ=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>PDF סטודיו</title>
@@ -3674,6 +3674,7 @@ function appMenu(anchor){
     { icon: 'export', label: 'התקנת האפליקציה במחשב', run: () => installApp() },
     { icon: 'info', label: 'קיצורי מקלדת', run: () => helpDialog() },
     { icon: 'info', label: 'אודות ופרטיות', run: () => aboutDialog() },
+    ...(hasPrivate ? [{ icon: 'lock', label: 'מעבר לגרסה הפרטית', run: openPrivate }] : []),
   ], 'below');
   const r = anchor.getBoundingClientRect(); flyEl.style.left = ''; flyEl.style.right = (innerWidth - r.right) + 'px';
 }
@@ -4442,7 +4443,10 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.11.1';
+/** the private version (branch privacy-hardening of the source) is published next to this one; the single file has no such address */
+const hasPrivate = /^https?:$/.test(location.protocol);
+const openPrivate = () => window.open('private/', '_blank', 'noopener');
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -4463,7 +4467,7 @@ function aboutDialog(){
     h('div', { class: 'panel-title' }, 'פרטיות'),
     h('div', { class: 'hint', style: { marginBottom: '12px' } },
       'כל העבודה על הקבצים מתבצעת במחשב שלך. הקבצים, הטקסט והחתימות לא נשלחים לשום שרת, ואין באפליקציה איסוף נתונים, פרסומות או מעקב. ',
-      'החיבור היחיד לאינטרנט הוא הורדת גופן חסר (גופני Google Fonts דרך השירות Fontsource), ורק אחרי אישור שלך.'),
+      'החיבור היחיד לאינטרנט הוא הורדת גופן חסר (גופני Google Fonts דרך השירות Fontsource), ורק אחרי אישור שלך.', hasPrivate ? [' למסמכים רגישים ולמחשב משותף יש ', link('private/', 'גרסה פרטית'), ': בלי הורדת גופנים, עם שחזור אוטומטי כבוי ומחיקת חתימות אחרי 30 יום.'] : null),
     h('div', { class: 'panel-title' }, 'רכיבי קוד פתוח'),
     h('div', { class: 'list' }, CREDITS.map(([n, a, l, u]) => h('div', { class: 'item', style: { cursor: 'default' } },
       h('div', {}, link(u, n), h('span', { class: 'muted' }, ` · ${a} · ${l}`)))))), [['סגירה', null, 'primary']]);
@@ -5945,7 +5949,8 @@ function docSheet(){
 }
 function settingsSheet(){
   sheet('הגדרות', menuRows([{ icon: 'font', label: 'גופנים', run: () => fontsDialog() }, { icon: 'undo', label: 'שחזור אוטומטי', sub: recoveryOn() ? 'פועל' : 'כבוי', run: () => recoveryDialog() }, '-',
-    APP.standalone ? null : { icon: 'export', label: 'התקנה במסך הבית', run: () => installApp() }, { icon: 'info', label: 'אודות ופרטיות', run: () => aboutDialog() }, '-',
+    APP.standalone ? null : { icon: 'export', label: 'התקנה במסך הבית', run: () => installApp() }, { icon: 'info', label: 'אודות ופרטיות', run: () => aboutDialog() },
+    hasPrivate ? { icon: 'lock', label: 'מעבר לגרסה הפרטית', run: openPrivate } : null, '-',
     { icon: 'trash', label: 'מחיקת הנתונים השמורים בדפדפן', danger: true, run: () => clearSavedData() }]));
 }
 function pageSheet(){
