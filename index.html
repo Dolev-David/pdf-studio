@@ -2,9 +2,9 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7D63WrzICopu/ABm10AcObtSknHi0cSqGgB7JLOFotE=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hLzQXrrINfOjJCPG+28R4bySuD/ImaZCB1GFTTEkAtI=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.fontsource.org https://cdn.jsdelivr.net; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src blob:; object-src blob:; media-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>PDF סטודיו</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-48.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#1b1b1b">
 <style>
@@ -398,83 +398,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.ff:focus-visibl
 
 /* small screens: everything fits, nothing is cut off */
 .modal{min-width:min(380px,94vw)}
-@media (max-width:760px),(pointer:coarse) and (max-height:500px){   /* also a phone held sideways; the same condition as isPhone() */
-  #tpScroll{display:flex;flex-direction:column}
-  #props{order:-1}   /* the actions of the selected item (delete, colour…) come first */
-  #props:not(:empty){border-top:0;margin-top:0;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:8px}
-  #statusMsg{white-space:normal;width:max-content;max-width:calc(100% - 24px);text-align:center;bottom:72px}
-  #tpHead button,#spClose{min-width:40px;min-height:40px}
-  .org-card .acts button{width:32px;height:34px}
-  .org-card input[type=checkbox]{width:24px;height:24px}
-  .modal input[type=checkbox]{width:20px;height:20px;flex:none}
-  :root{--railH:calc(54px + env(safe-area-inset-bottom))}
-  html,body{height:100dvh}
-  body{grid-template-rows:calc(44px + env(safe-area-inset-top)) 44px minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
-  #topbar,#navbar,#main,#docTabs{min-width:0}
-  #pages{padding:12px 10px 90px}
-  #navbar>#findBox{display:none}
-  .modal .mb{overflow:auto}
-  /* top bar: icons only, the open document gets the room */
-  #topbar{gap:2px;padding:env(safe-area-inset-top) 4px 0}
-  #btnMenu .lbl,#btnHelp{display:none}
-  .tb-new{font-size:0;padding:0;width:34px;justify-content:center;margin-inline-start:2px;height:32px}
-  .tb-new span{font-size:20px}
-  .brand{font-size:0;gap:0;margin-inline-end:4px}
-  .brand .logo{display:none}
-  .brand .by{border:0;margin:0;padding:0}
-  .brand .by img{height:20px}
-  #topbar>#docTabs{flex:1 1 auto}
-  .docTab{min-width:120px;max-width:none;flex:1 0 120px}
-  #docTabs:not([hidden]) ~ .spacer{display:none}
-  /* tab row: the tabs scroll sideways; undo, redo and Save stay in view (Open, Save as and Print are in the menu) */
-  #navbar{padding:0 4px;gap:2px}
-  #navbar>#navTabs{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
-  #navTabs::-webkit-scrollbar{display:none}
-  #navTabs button{padding:0 9px;white-space:nowrap;flex:none;font-size:14px}
-  #navbar > .spacer{display:none}
-  #quick button{width:34px}
-  #quick .sep,#quick button:not(#qUndo):not(#qRedo){display:none}
-  .pill{height:32px;padding:0 14px;margin-inline-start:2px}
-  /* one column: the document, and a page/zoom bar at the bottom */
-  #main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
-  #stage{grid-column:1;grid-row:1}
-  #rail{grid-column:1;grid-row:2;width:auto;height:var(--railH);flex-direction:row;justify-content:space-between;gap:4px;padding:0 6px env(safe-area-inset-bottom);border-inline-start:0;border-top:1px solid #1a1a1a;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-  #rail::-webkit-scrollbar{display:none}
-  #rail .spacer{display:none}
-  #railTop,#railBottom{flex-direction:row;gap:2px}
-  #rail button{width:42px;height:42px}
-  #rail #pgPrev,#rail #pgNext,#rail #zIn,#rail #zOut{display:none}   /* scrolling and pinching do the same */
-  .pgbox{flex-direction:row;margin:0;gap:4px}
-  #pgCount{white-space:nowrap}
-  #pgCount::before{content:'/ '}
-  .rsep{width:1px;height:26px;margin:0 4px}
-  #zSel{width:56px;font-size:13px}
-  /* tool panel: a sheet from the bottom, over the document */
-  #toolpanel{position:fixed;inset-inline:0;bottom:var(--railH);z-index:40;width:auto;max-height:60vh;border-radius:16px 16px 0 0;border:1px solid #474747;border-bottom:0;box-shadow:0 -12px 36px rgba(0,0,0,.55)}
-  #toolpanel::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:#666;margin:8px auto 0;flex:none}
-  #tpHead{padding:8px 16px 6px}
-  #tpFoot{display:none}
-  /* side panel (pages, comments, bookmarks…): the whole screen */
-  #sidepanel{position:fixed;top:calc(88px + env(safe-area-inset-top));inset-inline:0;bottom:var(--railH);z-index:45;width:auto;border:0}
-  /* quick tools: one row along the bottom of the document */
-  #qbar{top:auto;bottom:10px;inset-inline-start:50%;transform:translateX(50%);flex-direction:row;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none}
-  #qbar .grip{display:none}
-  #pageacts{top:10px;inset-inline-end:8px}
-  #pageacts button{width:38px;height:38px}
-  /* welcome */
-  .drop{padding:26px 18px;margin:0 14px;max-width:none;align-self:stretch}
-  .drop .big{font-size:19px}
-  .drop .row{flex-direction:column;align-self:stretch}
-  .drop .row button{padding:12px;font-size:15px}
-  /* menus and dialogs: big rows; dialogs come up from the bottom, full width */
-  .flyout .k{display:none}
-  .flyout button{padding:11px 12px;font-size:15px}
-  .modal-bg{align-items:flex-end}
-  .modal{min-width:0;width:100%;max-width:100%;border-radius:16px 16px 0 0;max-height:88dvh;padding-bottom:env(safe-area-inset-bottom)}
-  .modal .mf button{flex:1;padding:11px}
-  #toasts{bottom:calc(var(--railH) + 12px);width:calc(100% - 24px)}
-  #organizer{inset:calc(88px + env(safe-area-inset-top)) 0 0 0}
-}
 
 /* choice rows, file size result, scanning */
 .pickrow{display:flex;gap:10px;align-items:flex-start}
@@ -498,6 +421,199 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.ff:focus-visibl
   .scanside>div:last-child{flex:1}
   .scanthumb canvas{max-height:96px;max-width:96px}
 }
+
+/* ---------- the phone app (22-phone.js) ---------- */
+#mTop,#mBar,#mOpts,#mPage,#mHome{display:none}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){   /* also a phone held sideways; the same condition as isPhone() */
+  :root{
+    --bg:#0f1216;--chrome:#15181d;--panel:#1c2027;--panel2:#262b34;--canvas:#0b0d10;--line:#2b313b;--hover:#262b34;--inp:#12151a;
+    --text:#f1f3f6;--muted:#a0a8b5;--soft:#262b34;--tint:#7cc4ff;--barH:64px;--safeB:env(safe-area-inset-bottom);--safeT:env(safe-area-inset-top);
+    --font-ui:system-ui,"Segoe UI","Alef",sans-serif;
+  }
+  html,body{height:100dvh;overscroll-behavior:none}
+  body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);font-size:15px;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  button,select,input,textarea{font-size:16px}   /* below 16px an iPhone zooms the whole screen when a field is tapped */
+  button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #topbar,#navbar,#rail,#qbar,#pageacts,#toolpanel,#welcome{display:none!important}
+  #mTop,#mBar,#mHome,.msh-bg,.mpg-top,.mpg-bar,.mpg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  ::-webkit-scrollbar{width:0;height:0}
+
+  /* shared pieces */
+  .mi{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--text);display:flex;align-items:center;justify-content:center;padding:0}
+  .mi .ico{width:24px;height:24px}
+  .mi.dots .ico{stroke-width:3}
+  .mi:disabled{opacity:.32}
+  .mi.soft{background:var(--soft)}
+  .mi.flip .ico{transform:scaleX(-1)}
+  .mi:active,.mt:active i,.mtext:active{background:var(--soft)}
+  .mt{flex:none;border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;min-width:66px;font-size:12px;line-height:1.25}
+  .mt i{display:flex;align-items:center;justify-content:center;width:56px;height:32px;border-radius:16px;color:var(--text);transition:background .15s}
+  .mt .ico{width:23px;height:23px}
+  .mt.on{color:var(--tint);font-weight:600}
+  .mt.on i{background:rgba(30,140,245,.26);color:#cfe8ff}
+  .mt.danger,.mt.danger i{color:var(--danger)}
+  .mt:disabled{opacity:.35}
+  .mstrip{display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;min-width:0;flex:1}
+
+  /* the document: one bar above, one below */
+  #mTop{display:flex;align-items:center;gap:2px;background:var(--chrome);padding:var(--safeT) 4px 0;min-height:calc(56px + var(--safeT));min-width:0}
+  #mTop h1{flex:1;min-width:0;margin:0;font-size:17px;font-weight:600;padding-inline-start:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mtitle{flex:1;min-width:0;height:48px;border:0;background:none;text-align:start;padding:0 4px;display:flex;flex-direction:column;justify-content:center}
+  .mtitle b{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-align:right}
+  .mtitle small{font-size:12px;color:var(--muted)}
+  .msave,.mdone{flex:none;border:0;border-radius:20px;height:38px;padding:0 16px;font-size:15px;font-weight:600;color:#fff;background:var(--brand-grad);display:flex;align-items:center;gap:6px;margin-inline:4px}
+  .mdone{background:var(--soft);color:#fff;padding-inline:12px 16px}
+  .mdone .ico{width:20px;height:20px;color:var(--tint)}
+  .mtext{flex:none;border:0;background:none;color:var(--tint);font-size:16px;font-weight:600;height:44px;padding:0 14px;border-radius:22px}
+  #searchInput{flex:1;min-width:0;height:40px;border:0;border-radius:20px;background:var(--soft);padding:0 16px;outline:0}
+  #searchInput::-webkit-search-cancel-button{display:none}
+  #mCount{border:0;background:none;color:var(--tint);font-size:13px;padding:0 6px;height:44px;min-width:0;white-space:nowrap}
+  #mCount:disabled{color:var(--muted)} #mCount:empty{display:none}
+  #mBar{display:block;background:var(--chrome);padding-bottom:var(--safeB)}
+  #mBar .mstrip{height:var(--barH);padding:0 6px}
+  #mBar .mstrip .mt{min-width:72px;height:56px}
+  #mBar .mstrip[data-kind^=item] .mt{flex:1;min-width:58px}
+  #mBar .mstrip::after{content:"";flex:none;width:12px;height:1px}
+  .mtabs{display:flex;height:var(--barH);align-items:center;padding:0 4px}
+  .mtabs .mt{flex:1;min-width:0;height:56px}
+  #main{display:block;position:relative;min-height:0;min-width:0;background:var(--canvas)}
+  #stage{position:absolute;inset:0}
+  #pages{padding:12px 10px 110px}
+  .pageNum{display:none}
+  #mPage{display:block;position:absolute;bottom:14px;inset-inline-end:14px;z-index:20;border:0;border-radius:18px;height:36px;padding:0 14px;font-size:14px;font-weight:600;color:#fff;background:rgba(28,32,39,.92);box-shadow:0 2px 10px rgba(0,0,0,.45);direction:ltr;font-variant-numeric:tabular-nums}
+  #mOpts{display:block;position:absolute;inset-inline:0;bottom:0;z-index:21;background:var(--chrome);border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.4);padding:8px 8px 2px}
+  .mcolors{display:flex;align-items:center;height:48px;gap:4px}
+  .msw{flex:none;width:44px;height:44px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}
+  .msw i{width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.28)}
+  .msw.on i{box-shadow:0 0 0 2.5px var(--chrome),0 0 0 5px var(--accent)}
+  .msw.any{position:relative}.msw.any::before{content:"";width:28px;height:28px;border-radius:50%;background:conic-gradient(#f44,#fa0,#fe0,#4c4,#29f,#a4f,#f44)}
+  .msw.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+  .mstroke{display:flex;align-items:center;gap:14px;height:48px;padding:0 10px}
+  .mstroke i{width:52px;border-radius:9px;flex:none}
+  .mstroke input{flex:1;min-width:0}
+  .mstep{display:flex;align-items:center;justify-content:center;gap:26px;height:48px}
+  .mstep output{font-size:20px;font-weight:600;min-width:44px;text-align:center}
+  #statusMsg{white-space:normal;width:max-content;max-width:calc(100% - 28px);text-align:center;bottom:14px;font-size:14px;line-height:1.4;padding:8px 16px;background:rgba(28,32,39,.95)}
+  #stage:has(#mOpts:not([hidden])) #statusMsg{bottom:70px}
+  #stage:has(#statusMsg:not(:empty)) #mPage{display:none}
+  .handle{width:14px;height:14px;border-radius:50%}
+  .handle::before{content:"";position:absolute;inset:-9px}
+
+  /* home */
+  #mHome{display:flex;flex-direction:column;position:fixed;inset:0;z-index:42;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:var(--safeT) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  #mHome>header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 6px;padding-inline-start:18px;background:var(--bg)}
+  #mHome>header img{height:24px} #mHome>header b{flex:1;font-size:19px;font-weight:700}
+  .mh-body{padding:6px 16px 28px;width:100%;max-width:560px;margin:0 auto}
+  #mHome h2,.msh h3{font-size:14px;font-weight:600;color:var(--muted);margin:24px 4px 10px}
+  .mopen{width:100%;border:0;border-radius:22px;background:linear-gradient(120deg,#0a5cc8,#0f86dc);color:#fff;display:flex;align-items:center;gap:16px;padding:22px 20px;text-align:start}
+  .mopen i{width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.17);display:flex;align-items:center;justify-content:center;flex:none}
+  .mopen .ico{width:28px;height:28px}
+  .mopen b{display:block;font-size:19px;font-weight:700}
+  .mopen small{display:block;font-size:14px;color:#e3f0ff;margin-top:2px}
+  .mcards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .mcard{border:0;border-radius:20px;background:var(--panel);display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:14px;min-width:0;text-align:start;min-height:104px}
+  .mcard i{color:var(--tint)} .mcard .ico{width:28px;height:28px}
+  .mcard b{font-size:14px;font-weight:600;line-height:1.25;margin-top:auto}
+  .mopen:active,.mcard:active,.minstall:active{filter:brightness(1.18)}
+  .mgroup{background:var(--panel);border-radius:18px;overflow:hidden}
+  .mgroup+.mgroup{margin-top:12px}
+  .mrow{width:100%;min-height:54px;border:0;background:none;display:flex;align-items:center;gap:14px;padding:8px 16px;text-align:start;color:var(--text);position:relative}
+  .mrow .ico{width:22px;height:22px;color:var(--tint)}
+  .mrow:active{background:var(--panel2)} .mrow:disabled{opacity:.38}
+  .mrow+.mrow::before,.mdoc+.mdoc .mrow::before{content:"";position:absolute;top:0;inset-inline:52px 0;border-top:1px solid var(--line)}
+  .mrow .ml{flex:1;min-width:0} .mrow .ml>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+  .mrow small{display:block;font-size:13px;color:var(--muted);margin-top:1px} .mrow em{font-style:normal;color:#ffc46b}
+  .mrow.danger,.mrow.danger .ico{color:var(--danger)}
+  .mgo .ico{color:#6b7482;width:18px;height:18px;transform:scaleX(-1)} .mgo{display:flex}
+  .mdoc{display:flex;align-items:center;position:relative;padding-inline-end:4px}
+  .mdoc .mrow{padding-block:10px;min-width:0} .mdoc .mi{color:var(--muted)}
+  .mthumb{width:40px;height:52px;flex:none;display:flex;align-items:center;justify-content:center}
+  .mthumb canvas{max-width:40px;max-height:52px;border-radius:3px}
+  .minstall{margin-top:24px;width:100%;border:1px solid var(--line);border-radius:18px;background:none;display:flex;align-items:center;gap:14px;padding:14px 16px;text-align:start}
+  .minstall .ico{color:var(--tint)} .minstall b{display:block;font-weight:600} .minstall small{color:var(--muted);font-size:13px}
+  #mHome footer{display:flex;flex-direction:column;align-items:center;gap:18px;margin-top:28px;padding-bottom:var(--safeB)}
+  #mHome footer p{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--muted)} #mHome footer .ico{width:16px;height:16px}
+  #mHome footer img{height:34px;opacity:.85}
+
+  /* sheets */
+  .msh-bg{position:fixed;inset:0;z-index:90;background:rgba(4,6,9,.62);display:flex;align-items:flex-end;justify-content:center;animation:mfade .2s;transition:opacity .2s}
+  .msh{width:100%;max-width:640px;max-height:min(86dvh,760px);background:#171a20;border-radius:26px 26px 0 0;display:flex;flex-direction:column;outline:0;animation:mup .28s cubic-bezier(.2,.8,.2,1);transition:transform .2s ease-out}
+  .msh.tall{height:min(78dvh,680px)}
+  .msh-bg.out{opacity:0;pointer-events:none} .msh-bg.out .msh{transform:translateY(100%)!important}
+  .msh-top{touch-action:none;flex:none;padding-top:8px} .msh-grip{width:36px;height:4px;border-radius:2px;background:#4a525f;margin:0 auto}
+  .msh-head{display:flex;align-items:center;padding:4px 8px 4px 8px;padding-inline-start:20px;gap:8px}
+  .msh-head h2{flex:1;margin:0;font-size:18px;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .msh-head .mi{color:var(--muted)}
+  .msh-body{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px calc(20px + var(--safeB))}
+  .msh h3{margin:20px 4px 10px} .msh h3:first-child{margin-top:12px}
+  .msh .mgroup{background:var(--panel2)} .msh .mrow:active{background:#323945} .msh .mrow+.mrow::before{border-color:#363d49}
+  .mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px}
+  .mgrid .mt{min-width:0;gap:7px;color:var(--text);justify-content:flex-start;font-size:12.5px}
+  .mgrid .mt i{width:54px;height:54px;border-radius:18px;background:var(--panel2);color:var(--tint)} .mgrid .mt:active i{background:#363d49}
+  .mgrid .mt .ico{width:25px;height:25px}
+  .mgrid.quick{margin:8px 0 18px}
+  .msearch{position:relative} .msearch .ico{position:absolute;inset-inline-start:14px;top:11px;color:var(--muted);pointer-events:none}
+  .msearch .inp{height:44px;border-radius:22px;border:0;background:var(--panel2);padding-inline:46px 16px}
+  .mempty{text-align:center;color:var(--muted);padding:36px 12px}
+  .mpage{display:flex;align-items:center;justify-content:center;gap:28px;padding:8px 0 14px} .mpage .num{text-align:center;min-width:110px}
+  .mpage output{display:block;font-size:44px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums} .mpage span{color:var(--muted);font-size:14px}
+  .msh input[type=range],.mstroke input{height:44px;width:100%;margin:0}
+  .mseg{display:flex;gap:8px;margin-top:12px} .mseg button{flex:1;height:46px;border:0;border-radius:23px;background:var(--panel2);font-weight:600;font-size:15px} .mseg button.on{background:rgba(30,140,245,.26);color:#cfe8ff}
+  .msh #props{border:0;padding:0;margin:0} .msh #props .seg:has(>button:only-child){flex:none;width:64px}
+  .msh #props>.panel-title{display:none} .msh #props>.sep{display:none}
+  .msh .props-actions .btn{flex:1 1 44%}
+  .msh .seg button{height:44px} .msh .sw{width:36px;height:36px} .msh .swatches{gap:9px} .msh input[type=color]{width:44px;height:36px}
+  .msh .field{margin-bottom:16px;gap:8px} .msh .field label{font-size:14px}
+
+  /* the panels that stay lists (comments, form fields): a full page */
+  #sidepanel{position:fixed;inset:0;z-index:44;width:auto;border:0;background:var(--bg);padding-top:var(--safeT);animation:mup .24s cubic-bezier(.2,.8,.2,1)}
+  #spHead{padding:6px 18px 6px 6px;font-size:18px} #spClose{width:44px;height:44px;font-size:26px}
+  #sideBody{padding:8px 16px calc(20px + var(--safeB))}
+  .item{background:var(--panel);border:0;border-radius:14px;padding:12px 14px} .item:hover{background:var(--panel)} .item:active{background:var(--panel2)} .item .meta{font-size:13px} .item .txt{font-size:15px}
+  .msh .item{background:var(--panel2)} .hint,.muted{font-size:14px} .panel-title{font-size:15px}
+
+  /* pages */
+  #organizer{inset:0;z-index:43;background:var(--bg);animation:mup .24s cubic-bezier(.2,.8,.2,1)}
+  .mpg-top{display:flex;align-items:center;flex:none;gap:2px;padding:calc(6px + var(--safeT)) 4px 6px} .mpg-top h1{flex:1;margin:0;font-size:18px;font-weight:700;padding-inline-start:8px}
+  .mpg-grid{flex:1;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 16px;padding:10px 18px 24px;align-content:start}
+  .mpg{position:relative;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);min-width:0;transition:transform .15s}
+  .mpg .pic{width:100%;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.5)} .mpg .pic canvas{display:block;width:100%;height:auto}
+  .mpg .n{font-size:14px;min-width:28px;padding:2px 8px;border-radius:12px} .mpg.cur .n{background:var(--accent);color:#fff;font-weight:600}
+  .mpg .tick{display:none;position:absolute;top:8px;inset-inline-end:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(20,24,30,.55);box-shadow:0 1px 5px rgba(0,0,0,.5);align-items:center;justify-content:center;color:transparent}
+  .picking .mpg .tick{display:flex} .mpg.sel .tick{background:var(--accent);color:#fff} .mpg .tick .ico{width:16px;height:16px;stroke-width:3}
+  .mpg.sel .pic{box-shadow:0 0 0 3px var(--accent)} .mpg.sel{transform:scale(.95)}
+  .mpg-bar{flex:none;background:var(--chrome);padding-bottom:var(--safeB)}
+  .madd{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 32px);height:48px;margin:8px 16px;border:0;border-radius:24px;background:var(--soft);font-weight:600} .madd .ico{color:var(--tint)}
+
+  /* dialogs: the same sheet */
+  .modal-bg{align-items:flex-end;background:rgba(4,6,9,.62);animation:mfade .2s}
+  .modal{min-width:0;width:100%;max-width:640px;max-height:92dvh;border:0;border-radius:26px 26px 0 0;background:#171a20;padding-bottom:var(--safeB);animation:mup .28s cubic-bezier(.2,.8,.2,1)}
+  .modal h3{border:0;font-size:19px;font-weight:700;padding:22px 20px 6px}
+  .modal .mb{padding:8px 20px 12px;overflow:auto;overscroll-behavior:contain;font-size:15px} .modal .mb>div{max-width:none!important;width:auto!important}
+  .modal .mf{border:0;padding:10px 20px 16px;flex-wrap:wrap;gap:10px}
+  .modal .mf .btn{flex:1 1 40%;min-height:50px;border-radius:25px;border:0;background:var(--panel2);font-weight:600;font-size:16px}
+  .modal .mf .btn.primary{flex-basis:100%;background:var(--brand-grad);color:#fff} .modal .mf .btn.primary.danger{background:var(--danger-bg)}
+  .modal .field{gap:8px;margin-bottom:16px} .modal .field label,.flabel{font-size:14px}
+  .modal .inp,.modal .field input:not([type=range]):not([type=checkbox]):not([type=color]),.modal .field select,.msh #props .inp{min-height:46px;border-radius:12px;padding:8px 12px;border-color:#39414d}
+  .modal input[type=color]{width:52px;height:46px;border-radius:12px} .modal input[type=checkbox],.modal input[type=radio]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+  .modal .row2 .btn,.modal .mb .btn,.msh #props .btn{min-height:44px;border-radius:22px;border:0;background:var(--panel2);font-size:15px} .modal .item{background:var(--panel2)}
+  .modal:focus{outline:0}
+  .modal .sw{width:40px;height:40px} .modal .swatches{gap:8px}
+  .asktext{line-height:1.55;color:#cfd5de}
+  .note-pop{left:0!important;right:0;top:auto!important;bottom:0;width:auto;z-index:92;border-radius:26px 26px 0 0;border:0;background:#171a20;color:var(--text);padding:20px 20px calc(16px + var(--safeB));gap:12px;box-shadow:0 -12px 40px rgba(0,0,0,.6);animation:mup .24s}
+  .note-pop textarea,.note-pop .inp{background:var(--inp);color:var(--text);border:1px solid #39414d;border-radius:12px;padding:10px 12px} .note-pop .btn{flex:1;min-height:48px;border-radius:24px;border:0;background:var(--panel2);color:var(--text)} .note-pop .btn.primary{background:var(--brand-grad)} .note-pop .btn.danger{color:var(--danger)}
+  #toasts{top:auto;bottom:calc(var(--barH) + var(--safeB) + 14px);width:calc(100% - 28px)} .toast{border:0;border-radius:16px;background:#2b313b;font-size:15px;line-height:1.4;padding:12px 18px;max-width:100%}
+  @keyframes mup{from{transform:translateY(100%)}} @keyframes mfade{from{opacity:0}}
+}
+/* a phone held sideways: thinner bars, the label beside the icon */
+@media (pointer:coarse) and (max-height:500px){
+  :root{--barH:48px}
+  #mTop{min-height:calc(46px + var(--safeT))} .mtitle{height:44px}
+  #mBar .mt,.mpg-bar .mt{flex-direction:row;height:44px!important;gap:4px} #mBar .mt i,.mpg-bar .mt i{width:40px;height:30px}
+  .modal{max-height:98dvh} .modal h3{padding-top:12px} .modal .mf{flex-wrap:nowrap;padding:6px 20px 10px} .modal .mf .btn,.modal .mf .btn.primary{flex:1 1 0;min-height:44px} .modal .sigpad{max-width:min(520px,calc(46dvh*2.7))!important;margin:0 auto}
+  .mgrid{grid-template-columns:repeat(8,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.msh,.msh-bg,.modal,.modal-bg,#organizer,#sidepanel,.note-pop{animation:none!important;transition:none!important}}
 
 </style>
 </head>
@@ -1248,7 +1364,7 @@ async function showDoc(i){
   $('#pgCount').textContent = S.pdf.numPages; $('#pgInput').max = S.pdf.numPages;
   document.title = S.fileName + ' · PDF סטודיו';
   setZoom(S.fitMode || S.zoom);
-  viewerEl().scrollTop = d.scroll || 0;
+  viewerEl().scrollTop = d.scroll || 0; phoneShowDoc();
   updateQuick(); refreshSide(true); renderProps();
 }
 function renderDocTabs(){
@@ -1288,7 +1404,7 @@ async function openBytesNow(bytes, name, handle){
   }
   $('#welcome').hidden = true;
   document.title = S.fileName + ' · PDF סטודיו';
-  setZoom('fitw');
+  setZoom('fitw'); phoneShowDoc();
   updateQuick(); renderProps();
   S.encrypted = await isReallyEncrypted(bytes);
   if (S.encrypted && S.password){   // protected here with a password: opened for editing, and saved with the same password
@@ -1467,7 +1583,7 @@ function goToPage(i, smooth = true){
 function markCurrentPage(){   // only the old and the new current page change: a long document has thousands of pages and thumbnails
   $$('#pages .page.current').forEach(el => el.classList.remove('current'));
   S.pageEls[S.curPage]?.el.classList.add('current');
-  $('#pgInput').value = S.curPage + 1;
+  $('#pgInput').value = S.curPage + 1; phoneSoon();
   $$('.thumb.on').forEach(t => t.classList.remove('on'));
   $(`.thumb[data-i="${S.curPage}"]`)?.classList.add('on');
 }
@@ -1746,7 +1862,7 @@ function initPointer(){
   v.addEventListener('dblclick', onDblClick);
   v.addEventListener('click', onClickEditText, true);
   document.addEventListener('pointerup', onTextMarkupUp);
-  v.addEventListener('scroll', () => { trackCurrentPage(); closeNotePopup(); }, { passive: true });
+  v.addEventListener('scroll', () => { trackCurrentPage(); if (!isPhone()) closeNotePopup(); }, { passive: true });
   initWheelZoom();
   initPinch();
 }
@@ -1970,6 +2086,7 @@ function onDblClick(e){
   const a = findAnnot(t.dataset.aid); if (!a) return;
   if (a.type === 'text'){ const wasDirty = S.dirty; snapshot(); startEditText(a.id, false, wasDirty); }
   else if (a.type === 'stamp'){
+    if (isPhone()) return void editStamp(a);
     const v = prompt('טקסט החותמת:', a.text); if (v != null && v.trim()) updateAnnot(a, { text: v.trim() });
   } else if (a.type === 'note') openNotePopup(a);
 }
@@ -2963,7 +3080,7 @@ function setDocProps(p){
 async function applyRedactions(skipConfirm = false, { covers = false, pages: only = null } = {}){
   const reds = S.annots.filter(a => (a.type === 'redact' || (covers && a.type === 'whiteout')) && (!only || only.includes(a.page)));
   if (!reds.length){ toast('אין אזורים מסומנים להשחרה. סמן אזורים בכלי "סימון אזורים להשחרה".'); return false; }
-  if (!skipConfirm && !confirm('ההשחרה מוחקת לצמיתות את התוכן שמתחת לאזורים המסומנים.\nהעמודים המושפעים יהפכו לתמונה (הטקסט בהם לא יהיה ניתן לבחירה או חיפוש).\n\nלהמשיך?')) return false;
+  if (!skipConfirm && !(isPhone() ? await sure('להחיל את ההשחרה?', 'התוכן שמתחת לאזורים המסומנים יימחק לצמיתות, והעמודים האלה יהפכו לתמונה: אי אפשר יהיה לחפש או לסמן בהם טקסט.', 'החלה') : confirm('ההשחרה מוחקת לצמיתות את התוכן שמתחת לאזורים המסומנים.\nהעמודים המושפעים יהפכו לתמונה (הטקסט בהם לא יהיה ניתן לבחירה או חיפוש).\n\nלהמשיך?'))) return false;
   // the page image must show what the user typed into form fields, not the values stored in the file
   if (Object.keys(S.formValues).length && [...new Set(reds.map(a => a.page))].some(i => S.formWidgets[i]?.length)) await withDoc(async () => {
     S.bytes = await buildPdf({ only: () => false, forms: true }); S.formValues = {}; S.dirty = true; await reloadPdf(true);
@@ -3020,15 +3137,17 @@ const ORG = { sel: new Set(), dragFrom: null };
 function openOrganizer(){
   if (!S.pdf) return;
   commitEditing();
-  const o = $('#organizer'); o.hidden = false; ORG.sel.clear();
+  const o = $('#organizer'); o.hidden = false; ORG.sel.clear(); ORG.pick = false; phoneSoon();
   o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'ארגון עמודים');
-  renderOrganizer(); o.querySelector('.org-bar button')?.focus();
+  renderOrganizer(); o.querySelector('.org-bar button,.mpg-top button')?.focus({ preventScroll: true });
 }
 let orgIO = null;   // thumbnails of the organizer still to draw: stopped when the grid is rebuilt or closed
-function closeOrganizer(){ orgIO?.disconnect(); $('#organizer').hidden = true; }
+function closeOrganizer(){ orgIO?.disconnect(); $('#organizer').hidden = true; phoneSoon(); }
 function renderOrganizer(){
   orgIO?.disconnect();
-  const o = $('#organizer'), scroll = o.querySelector('.org-grid')?.scrollTop || 0; o.innerHTML = '';
+  const o = $('#organizer'), scroll = o.querySelector('.org-grid')?.scrollTop || 0;
+  if (isPhone()) return renderPhonePages(o, o.querySelector('.mpg-grid')?.scrollTop || 0);
+  o.classList.remove('picking'); o.innerHTML = '';
   // select all / none changes only the marks: the thumbnails are not drawn again
   const markAll = on => { ORG.sel = new Set(on ? S.vps.map((_, i) => i) : []); for (const c of o.querySelectorAll('.org-card')){ const s = ORG.sel.has(+c.dataset.i); c.classList.toggle('sel', s); c.querySelector('input').checked = s; } };
   const selArr = () => [...ORG.sel].sort((a, b) => a - b);
@@ -3227,8 +3346,8 @@ function allFields(){
   S.formWidgets.forEach((ws, i) => ws.forEach(w => { if (!seen.has(w.fieldName)) seen.set(w.fieldName, { ...w, page: i }); }));
   return [...seen.values()];
 }
-function clearForm(){
-  if (!confirm('לנקות את כל השדות בטופס?')) return;
+async function clearForm(){
+  if (!(isPhone() ? await sure('לנקות את הטופס?', 'כל השדות יתרוקנו. אפשר לבטל אחר כך.', 'ניקוי') : confirm('לנקות את כל השדות בטופס?'))) return;
   snapshot();
   for (const f of allFields()){
     if (f.fieldType === 'Tx' || f.fieldType === 'Ch') putFormValue(f.fieldName, '');
@@ -3371,9 +3490,9 @@ const C = {
   merge: needDoc(() => insertPdfFiles(S.vps.length)), imgPages: needDoc(() => insertImagePages(S.vps.length)),
   image: needDoc(() => insertImageFromFile()), watermark: needDoc(() => watermarkDialog()), headfoot: needDoc(() => headerFooterDialog()),
   docProps: needDoc(() => propsDialog()), rotate: needDoc(() => rotatePages([S.curPage], 90)), blank: needDoc(() => insertBlankPage(S.curPage)),
-  delPage: needDoc(() => { if (S.vps.length < 2) return toast('אי אפשר למחוק את העמוד היחיד במסמך'); if (confirm(`למחוק את עמוד ${S.curPage + 1}?`)) deletePages([S.curPage]); }),
-  extract: needDoc(() => { const r = prompt('אילו עמודים לחלץ? (למשל 1-3, 5)', String(S.curPage + 1)); if (r) extractPages(parseRanges(r, S.vps.length)); }),
-  split: needDoc(() => { const n = prompt('לפצל לקבצים של כמה עמודים כל אחד?', '1'); if (n !== null) splitEvery(n); }),
+  delPage: needDoc(async () => { if (S.vps.length < 2) return toast('אי אפשר למחוק את העמוד היחיד במסמך'); const i = S.curPage; if (isPhone() ? await sure(`למחוק את עמוד ${i + 1}?`, 'אפשר לבטל את המחיקה אחר כך.', 'מחיקה', 'primary danger') : confirm(`למחוק את עמוד ${i + 1}?`)) deletePages([i]); }),
+  extract: needDoc(async () => { const r = isPhone() ? await askLine('חילוץ עמודים לקובץ חדש', 'אילו עמודים? למשל 1-3, 5', String(S.curPage + 1), { dir: 'ltr' }) : prompt('אילו עמודים לחלץ? (למשל 1-3, 5)', String(S.curPage + 1)); if (r) extractPages(parseRanges(r, S.vps.length)); }),
+  split: needDoc(async () => { const n = isPhone() ? await askLine('פיצול לקבצים', 'כמה עמודים בכל קובץ?', '1', { type: 'number', min: 1, inputmode: 'numeric' }) : prompt('לפצל לקבצים של כמה עמודים כל אחד?', '1'); if (n !== null) splitEvery(n); }),
   exportImg: needDoc(() => exportPageImage()), saveAs: needDoc(() => saveDoc(true)), save: needDoc(() => saveDoc(false)), print: needDoc(() => printDoc()),
   share: needDoc(() => shareDoc()), compress: needDoc(() => compressDialog()), protect: needDoc(() => protectDialog()),
   fillForm: needDoc(() => showSide('forms', true)), clearForm: needDoc(() => clearForm()), applyRedact: needDoc(() => applyRedactions()),
@@ -3427,6 +3546,7 @@ function runItem([kind, id, , , fn]){
   return fn();
 }
 function openTools(view){
+  if (isPhone()){ if (!$('#organizer').hidden) closeOrganizer(); return toolsSheet(); }
   if (!$('#organizer').hidden) closeOrganizer();   // it covers the panel that is about to open
   tpView = view; tpOpen = true; renderToolPanel();
   if (S.tool !== 'select' && view !== 'home' && !catById(view).items.some(i => i[0] === 'tool' && i[1] === S.tool)) setTool('select');
@@ -3506,6 +3626,7 @@ function closeFlyout(back = false){
   if (back && inside) flyAnchor?.focus(); flyAnchor = null;
 }
 function flyout(anchor, items, side = 'beside'){
+  if (isPhone()) return sheetMenu(items);
   closeFlyout();
   const el = h('div', { class: 'flyout', role: 'menu' });
   for (const it of items){
@@ -3613,7 +3734,7 @@ function renderQuick(){
 }
 function updateQuick(){
   const set = (id, en) => { const el = $('#' + id); if (el) el.disabled = !en; };
-  set('qUndo', S.undo.length); set('qRedo', S.redo.length); set('qSaveAs', !!S.pdf); set('qPrint', !!S.pdf); set('btnSavePill', !!S.pdf);
+  set('qUndo', S.undo.length); set('qRedo', S.redo.length); set('qSaveAs', !!S.pdf); set('qPrint', !!S.pdf); set('btnSavePill', !!S.pdf); phoneSoon();
   renderDocTabs(); recoverySoon();
   $('#pageacts').hidden = !S.pdf;
 }
@@ -3665,6 +3786,9 @@ function resetEmpty(){
 const SIDE = { thumbs: ['עמודים', 'thumbs'], search: ['חיפוש', 'search'], comments: ['הערות', 'comments'], forms: ['שדות טופס', 'form'] };
 let sideTab = 'thumbs', sideOpen = false;
 function showSide(t, open = null){
+  if (isPhone() && open !== false && t === 'search') return startSearch();
+  if (isPhone() && open !== false && t === 'thumbs') return openOrganizer();
+  phoneSoon();
   if (open === null) open = !(sideOpen && sideTab === t);
   const was = sideOpen; sideTab = t; sideOpen = open; renderSideTabs(); if (open) refreshSide(true);
   if (was !== open && !isPhone()) refit();   // on a phone the panel covers the page instead of narrowing it
@@ -3776,7 +3900,7 @@ const COLOR_NAMES = { '#000000': 'שחור', '#5f6368': 'אפור', '#d92d20': '
 function renderProps(){
   // the panel is built again after every change: the keyboard focus stays on the same control
   const p = $('#props'), focusable = () => [...p.querySelectorAll('button,input,select')], at = p.contains(document.activeElement) ? focusable().indexOf(document.activeElement) : -1;
-  buildProps(p);
+  buildProps(p); phoneSoon();
   if (at >= 0) focusable()[at]?.focus({ preventScroll: true });
 }
 function buildProps(p){
@@ -3828,7 +3952,7 @@ function buildProps(p){
     p.append(h('div', { class: 'field' }, h('label', {}, 'טקסט החותמת'),
       h('select', { class: 'inp', onchange: e => { if (e.target.value !== '__custom') setStyle({ stamp: e.target.value }); } }, STAMPS.map(t => h('option', { value: t, selected: st.stamp === t }, t)), h('option', { value: '__custom' }, 'אחר…'))));
     const sel = p.querySelector('select:last-of-type');
-    sel.addEventListener('change', () => { if (sel.value === '__custom'){ const v = prompt('טקסט החותמת:'); if (v) { S.style.stamp = v; STAMPS.unshift(v); } renderProps(); } });
+    sel.addEventListener('change', async () => { if (sel.value === '__custom'){ const v = isPhone() ? await askLine('טקסט החותמת', 'טקסט') : prompt('טקסט החותמת:'); if (v) { S.style.stamp = v; STAMPS.unshift(v); } renderProps(); } });
   }
   if (a){
     if (a.type === 'text') p.append(h('div', { class: 'hint' }, 'לחיצה כפולה לעריכת הטקסט. גרור את הפינות כדי לשנות רוחב.'));
@@ -3868,7 +3992,9 @@ function modal(title, body, buttons){
       }
     });
     $('#modalRoot').append(bg);
-    setTimeout(() => (m.querySelector('input,textarea,select') || m.querySelector('.mf .primary') || m.querySelector('.mf button'))?.focus(), 0);
+    const fields = [...m.querySelectorAll('input,textarea,select')];
+    if (isPhone() && !(fields.length === 1 && /^(text|password|number)$/.test(fields[0].type))){ m.tabIndex = -1; setTimeout(() => m.focus({ preventScroll: true }), 0); }   // the keyboard would cover the dialog
+    else setTimeout(() => (m.querySelector('input,textarea,select') || m.querySelector('.mf .primary') || m.querySelector('.mf button'))?.focus(), 0);
   });
 }
 let fldN = 0;   // each label is tied to its field, so screen readers and clicks on the label work
@@ -3952,7 +4078,7 @@ async function openSignatureDialog(fitBox = null, pageIdx = S.curPage){
   const colors = h('div', { class: 'swatches' }, [['#0b2a8a', 'כחול'], ['#000000', 'שחור'], ['#c62828', 'אדום']].map(([c, cn]) => h('button', { class: 'sw' + (c === color ? ' on' : ''), 'aria-label': 'צבע ' + cn, title: cn, style: { background: c }, onclick: e => { color = c; $$('.sw', colors).forEach(x => x.classList.remove('on')); e.target.classList.add('on'); if (typed.value) typed.dispatchEvent(new Event('input')); } })));
   const remember = h('input', { type: 'checkbox' });   // off by default: a signature is kept only when the user asks
   const closeBtn = h('button', { hidden: true });
-  const body = h('div', {}, h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'צייר את החתימה בעכבר, באצבע או בעט:'), pad,
+  const body = h('div', {}, h('div', { class: 'hint', style: { marginBottom: '6px' } }, isPhone() ? 'צייר את החתימה באצבע:' : 'צייר את החתימה בעכבר, באצבע או בעט:'), pad,
     h('div', { class: 'row2', style: { margin: '8px 0', justifyContent: 'space-between' } }, colors,
       h('button', { class: 'btn', onclick: () => { ctx.clearRect(0, 0, W, H); typed.value = ''; drawn = false; } }, 'ניקוי'),
       h('button', { class: 'btn', onclick: async () => { const [f] = await pickFiles('image/*'); if (f){ chosen = await normalizeImage(await readDataUrl(f)); closeBtn.click(); } } }, 'העלאת תמונה…')),
@@ -3983,7 +4109,7 @@ function trimCanvas(c){
 ;
 /* ---------- startup ---------- */
 function initUI(){
-  renderQuick(); renderToolPanel(); renderQbar(); renderPageActs(); renderSideTabs(); refreshSide(true); renderProps(); setTool('select'); initFind();
+  initPhone(); renderQuick(); renderToolPanel(); renderQbar(); renderPageActs(); renderSideTabs(); refreshSide(true); renderProps(); setTool('select'); initFind();
   $('#btnMenu').onclick = e => appMenu(e.currentTarget);
   $('#btnNew').onclick = e => newMenu(e.currentTarget);
   $('#btnHome').append(icon('home')); $('#btnHome').onclick = () => openTools('home');
@@ -4061,7 +4187,7 @@ function initUI(){
     await loadLibs();
     await initFonts();
     initUI();
-    window.__appReady = true;
+    window.__appReady = true; phoneSoon();
     $('#boot').remove();
     takeShared().then(offerRecovery);
   } catch (e){
@@ -4281,7 +4407,7 @@ addEventListener('beforeinstallprompt', e => {
 });
 addEventListener('appinstalled', () => {
   APP.installEvent = null; const b = $('#btnInstall'); if (b) b.hidden = true;
-  toast('PDF סטודיו הותקן. אפשר לפתוח אותו מתפריט התחל.');
+  toast(isPhone() ? 'PDF סטודיו הותקן. הוא מחכה במסך הבית.' : 'PDF סטודיו הותקן. אפשר לפתוח אותו מתפריט התחל.');
 });
 async function installApp(){
   if (!APP.installEvent){
@@ -4316,7 +4442,7 @@ if ('launchQueue' in window){
 }
 
 /* about, privacy and open-source credits (shown in the app; the same text is on privacy.html / licenses.html of the site) */
-const APP_VERSION = '1.10.1';
+const APP_VERSION = '1.11.0';
 const CREDITS = [
   ['PDF.js', 'Mozilla', 'Apache-2.0', 'https://github.com/mozilla/pdf.js'],
   ['pdf-lib', 'Andrew Dillon', 'MIT', 'https://github.com/Hopding/pdf-lib'],
@@ -5696,7 +5822,7 @@ async function scanDialog(first = null){
   const done = []; let page = await read(f); if (!page) return;
   for (;;){
     const c = await scanPageDialog(page, done.length + 1);
-    if (!c){ if (done.length && !confirm(`לבטל את הסריקה? ${countOf(done.length + 1, 'עמוד אחד שצולם יימחק', 'עמודים שצולמו יימחקו')}.`)) continue; return; }
+    if (!c){ if (done.length && !(isPhone() ? await sure('לבטל את הסריקה?', `${countOf(done.length + 1, 'עמוד אחד שצולם יימחק', 'עמודים שצולמו יימחקו')}.`, 'ביטול הסריקה', 'primary danger') : confirm(`לבטל את הסריקה? ${countOf(done.length + 1, 'עמוד אחד שצולם יימחק', 'עמודים שצולמו יימחקו')}.`))) continue; return; }
     if (c === 'done') break;
     const [f2] = await page.next, next = f2 && await read(f2, page.mode); if (!next) continue;   // the camera was closed: the same page is shown again
     if (c === 'more') done.push(await busy('מעבד…', () => scanImage(page)));
@@ -5711,6 +5837,341 @@ async function scanDialog(first = null){
     S.dirty = true; S.savedLen = -1; updateQuick();   // exists only here until it is saved
   });
   toast('הסריקה מוכנה. כדי שאפשר יהיה לחפש ולהעתיק טקסט, הרץ זיהוי טקסט (OCR).', 'info', 6000);
+}
+
+;
+/* ---------- the phone app ----------
+   On a phone the desktop bars are not shown at all (phone.css). This file draws the phone's own screens instead:
+   home · the document with five tabs · a working mode (mark, edit, sign, hide) · search · pages, and sheets that rise from the bottom.
+   It only shows and starts things: every action is the same function the desktop buttons call. */
+Object.assign(ICONS, {
+  check: 'M5 12.5l4.5 4.5L19 7.5', more: 'M12 5.5h.01M12 12h.01M12 18.5h.01', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14',
+  settings: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM8 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z',
+  dup: 'M9 9h11v11H9zM15 9V4H4v11h5', palette: 'M12 3a9 9 0 100 18c1.5 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a3 3 0 003-3c0-5.5-4-10-9-10zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
+  stroke: 'M4 5h16M4 10.5h16M4 12h16M4 17h16M4 18.5h16M4 20h16', size: 'M3 18l4.5-11h1L13 18M4.7 14h6.6M18.5 7v10M16 9.5L18.5 7 21 9.5M16 14.5l2.5 2.5 2.5-2.5',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6', stack: 'M8 7h11v14H8zM5 17V3h11', earlier: 'M5 12h14M13 6l6 6-6 6', later: 'M19 12H5M11 6l-6 6 6 6',
+});
+const M = { mode: null, home: false, search: null, sheet: null, opt: null, optFor: null, popping: false };
+const PH_MODES = {
+  mark: { name: 'סימון', icon: 'highlight', items: [['tool', 'highlight', 'הדגשה'], ['tool', 'ink', 'ציור'], ['tool', 'note', 'הערה'], ['tool', 'underline', 'קו תחתון'], ['tool', 'strike', 'קו חוצה'],
+    ['tool', 'areahl', 'אזור', 'rect'], ['tool', 'arrow', 'חץ'], ['tool', 'line', 'קו'], ['tool', 'rect', 'מלבן', 'form2'], ['tool', 'ellipse', 'אליפסה']] },
+  edit: { name: 'עריכה', icon: 'edittext', items: [['tool', 'edittext', 'תיקון טקסט'], ['tool', 'text', 'טקסט חדש', 'newtext'], ['cmd', 'image', 'תמונה', 'image', () => C.image()], ['tool', 'whiteout', 'כיסוי בלבן']] },
+  sign: { name: 'חתימה ומילוי', icon: 'signature', items: [['cmd', 'signature', 'חתימה', 'signature', () => C.sign()], ['tool', 'text', 'טקסט', 'newtext'], ['tool', 'stamp', 'חותמת'], ['cmd', 'form', 'שדות הטופס', 'form', () => C.fillForm()]] },
+  hide: { name: 'השחרה', icon: 'redact', items: [['tool', 'redact', 'סימון אזור'], ['cmd', 'applyredact', 'החלת ההשחרות', 'applyredact', () => C.applyRedact()], ['tool', 'whiteout', 'כיסוי בלבן'],
+    ['cmd', 'covers', 'הסרת המכוסה', 'trash', needDoc(() => applyRedactions(false, { covers: true }))]] },
+};
+ICONS.form2 = 'M4 6.5h16v11H4z';
+const PH_TABS = [['mark', 'סימון', 'highlight'], ['edit', 'עריכה', 'edittext'], ['sign', 'חתימה', 'signature'], ['pages', 'עמודים', 'stack'], ['tools', 'כלים', 'grid']];
+const PH_TOOLS = [
+  ['המסמך', [['ocr', 'זיהוי טקסט', () => C.ocr()], ['shrink', 'הקטנת קובץ', () => C.compress()], ['lock', 'סיסמה', () => C.protect()], ['export', 'עמוד כתמונה', () => C.exportImg()],
+    ['watermark', 'סימן מים', () => C.watermark()], ['pagenum', 'מספור וכותרות', () => C.headfoot()], ['font', 'גופנים', () => fontsDialog()], ['info', 'מאפיינים', () => C.docProps()]]],
+  ['עמודים', [['merge', 'צירוף PDF', () => C.merge()], ['imgpdf', 'הוספת תמונות', () => C.imgPages()], ['extract', 'חילוץ עמודים', () => C.extract()], ['split', 'פיצול לקבצים', () => C.split()]]],
+  ['הערות, טפסים ופרטיות', [['comments', 'רשימת ההערות', () => showSide('comments', true)], ['form', 'שדות הטופס', () => C.fillForm()], ['redact', 'השחרה', () => phMode('hide')], ['clear', 'מידע מוסתר', needDoc(() => sanitizeDialog())]]],
+];
+const modeOfTool = t => Object.keys(PH_MODES).find(k => PH_MODES[k].items.some(i => i[0] === 'tool' && i[1] === t)) || null;
+const icoBtn = (ic, label, run, cls = '', dis = false) => h('button', { class: 'mi ' + cls, 'aria-label': label, disabled: dis, onclick: run }, icon(ic));
+const tileBtn = (ic, label, run, cls = '', dis = false) => h('button', { class: 'mt ' + cls, disabled: dis, onclick: run }, h('i', {}, icon(ic)), h('span', {}, label));
+
+/* confirmations and one-line questions: the app's own sheet, not the browser's "this site says" box */
+const sure = (title, text, yes = 'אישור', cls = 'primary') => modal(title, h('div', { class: 'asktext' }, text), [[yes, true, cls], ['ביטול', null]]);
+function askLine(title, label, value = '', attrs = {}){
+  const inp = h('input', { class: 'inp', dir: 'auto', value, ...attrs }), p = modal(title, fld(label, inp), [['אישור', () => inp.value, 'primary'], ['ביטול', null]]);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); inp.closest('.modal').querySelector('.mf .primary').click(); } }); return p;
+}
+
+/* ---------- sheets ---------- */
+function closeSheet(){
+  const s = M.sheet; if (!s) return; M.sheet = null;
+  s.onClose?.(); s.el.classList.add('out'); s.el.inert = true;
+  setTimeout(() => s.el.remove(), matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 200);
+  if (s.back?.isConnected) s.back.focus({ preventScroll: true });
+  phoneSoon();
+}
+function sheet(title, body, { cls = '', head = null, onClose = null } = {}){
+  closeSheet();
+  const top = h('div', { class: 'msh-top' }, h('div', { class: 'msh-grip' }), head || h('div', { class: 'msh-head' }, h('h2', {}, title), icoBtn('close', 'סגירה', closeSheet)));
+  const panel = h('section', { class: 'msh ' + cls, role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: -1 }, top, h('div', { class: 'msh-body' }, body));
+  const el = h('div', { class: 'msh-bg' }, panel), me = M.sheet = { el, onClose, back: document.activeElement };
+  el.addEventListener('click', e => { if (e.target === el) closeSheet(); });
+  el.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape'){ e.preventDefault(); closeSheet(); }
+    if (e.key === 'Tab'){ const f = [...panel.querySelectorAll('button,input,select')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement);
+      if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1)){ e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+  });
+  // pulled down by its top edge: follows the finger, and closes when pulled far or fast enough
+  top.addEventListener('pointerdown', e => {
+    if (e.target.closest('button,input')) return;
+    const y0 = e.clientY, t0 = e.timeStamp; let dy = 0; try { top.setPointerCapture(e.pointerId); } catch {}
+    panel.style.transition = 'none';
+    const mv = m => { dy = Math.max(0, m.clientY - y0); panel.style.transform = `translateY(${dy}px)`; };
+    const up = u => { top.removeEventListener('pointermove', mv); top.removeEventListener('pointerup', up); top.removeEventListener('pointercancel', up); panel.style.transition = '';
+      if (dy > 110 || (dy > 24 && dy / (u.timeStamp - t0) > 0.6)){ if (M.sheet === me) closeSheet(); } else panel.style.transform = ''; };
+    top.addEventListener('pointermove', mv); top.addEventListener('pointerup', up); top.addEventListener('pointercancel', up);
+  });
+  document.body.append(el); panel.focus({ preventScroll: true }); phoneSoon();
+  return me;
+}
+const thenRun = fn => () => { closeSheet(); fn(); };   // in the same click: the browser opens a file window only straight from it
+function menuRows(items){
+  const groups = [[]]; for (const it of items) if (it === '-') groups.push([]); else if (it) groups[groups.length - 1].push(it);
+  return groups.filter(g => g.length).map(g => h('div', { class: 'mgroup' }, g.map(it => h('button', { class: 'mrow' + (it.on ? ' on' : '') + (it.danger ? ' danger' : ''), disabled: it.disabled || null, onclick: thenRun(it.run) },
+    it.icon ? icon(it.icon) : null, h('span', { class: 'ml' }, it.label, it.sub ? h('small', {}, it.sub) : null), it.on ? icon('check') : null))));
+}
+const sheetMenu = (items, title = 'בחירה') => sheet(title, menuRows(items)).el;
+
+function toolsSheet(){
+  const grid = h('div', {}), inp = h('input', { class: 'inp', type: 'search', dir: 'auto', placeholder: 'חיפוש כלי', 'aria-label': 'חיפוש כלי' });
+  const all = new Map();
+  for (const [, items] of PH_TOOLS) for (const [ic, label, run] of items) all.set(label, { ic, run, words: label });
+  for (const c of CATS) for (const it of c.items) if (!all.has(it[2])) all.set(it[2], { ic: it[3] || it[1], words: it[2] + ' ' + c.name, run: () => { if (it[0] === 'tool'){ M.mode = modeOfTool(it[1]); } runItem(it); } });
+  const draw = () => {
+    const q = stripNiqqud(inp.value.trim()).toLowerCase();
+    grid.replaceChildren(...(q ? [h('div', { class: 'mgrid' }, [...all].filter(([, t]) => stripNiqqud(t.words).toLowerCase().includes(q)).slice(0, 24).map(([label, t]) => tileBtn(t.ic, label, thenRun(t.run))))]
+      : PH_TOOLS.flatMap(([name, items]) => [h('h3', {}, name), h('div', { class: 'mgrid' }, items.map(([ic, label, run]) => tileBtn(ic, label, thenRun(run))))])));
+    if (q && !grid.firstChild.childElementCount) grid.replaceChildren(h('div', { class: 'mempty' }, 'לא נמצא כלי כזה. אפשר לנסות מילה אחרת.'));
+  };
+  inp.addEventListener('input', draw); draw();
+  sheet('כלים', [h('div', { class: 'msearch' }, icon('search'), inp), grid], { cls: 'tall' });
+}
+function docSheet(){
+  const q = [['save', 'שמירה', C.save], ...(canShareFiles() ? [['share', 'שיתוף', C.share]] : [['saveas', 'שמירה בשם', C.saveAs]]), ['print', 'הדפסה', C.print], ['search', 'חיפוש', C.search]];
+  sheet(baseName(S.fileName), [h('div', { class: 'mgrid quick' }, q.map(([ic, l, f]) => tileBtn(ic, l, thenRun(f)))), menuRows([
+    S.undo.length ? { icon: 'undo', label: 'ביטול הפעולה האחרונה', run: undo } : null, S.redo.length ? { icon: 'redo', label: 'ביצוע חוזר', run: redo } : null, '-',
+    canShareFiles() ? { icon: 'saveas', label: 'שמירה בשם', run: C.saveAs } : null,
+    { icon: 'shrink', label: 'הקטנת קובץ', run: C.compress }, { icon: 'lock', label: 'הגנה בסיסמה', on: !!S.protect, run: C.protect }, { icon: 'info', label: 'מאפייני מסמך', run: C.docProps }, '-',
+    { icon: 'clear', label: 'הסרת מידע מוסתר', run: () => sanitizeDialog() }, { icon: 'newdoc', label: 'יצירת עותק לעריכה', sub: 'למסמך מוצפן או פגום', run: () => editableCopy() }, '-',
+    { icon: 'close', label: 'סגירת המסמך', danger: true, run: () => closeDoc() }])]);
+}
+function settingsSheet(){
+  sheet('הגדרות', menuRows([{ icon: 'font', label: 'גופנים', run: () => fontsDialog() }, { icon: 'undo', label: 'שחזור אוטומטי', sub: recoveryOn() ? 'פועל' : 'כבוי', run: () => recoveryDialog() }, '-',
+    APP.standalone ? null : { icon: 'export', label: 'התקנה במסך הבית', run: () => installApp() }, { icon: 'info', label: 'אודות ופרטיות', run: () => aboutDialog() }, '-',
+    { icon: 'trash', label: 'מחיקת הנתונים השמורים בדפדפן', danger: true, run: () => clearSavedData() }]));
+}
+function pageSheet(){
+  const n = S.vps.length, num = h('output', {}, S.curPage + 1), go = i => { num.textContent = i + 1; goToPage(i, false); };
+  const range = h('input', { type: 'range', min: 1, max: n, value: S.curPage + 1, dir: 'rtl', 'aria-label': 'מספר עמוד', oninput: e => go(e.target.value - 1) });
+  const step = d => () => { const i = clamp(S.curPage + d, 0, n - 1); range.value = i + 1; go(i); };
+  const fit = (z, l) => h('button', { class: S.fitMode === z ? 'on' : '', onclick: () => { setZoom(z); closeSheet(); } }, l);
+  sheet('מעבר לעמוד', [h('div', { class: 'mpage' }, icoBtn('back', 'העמוד הקודם', step(-1), 'soft'), h('div', { class: 'num' }, num, h('span', {}, 'מתוך ' + n)), h('button', { class: 'mi soft flip', 'aria-label': 'העמוד הבא', onclick: step(1) }, icon('back'))),
+    n > 1 ? range : null, h('div', { class: 'mseg' }, fit('fitw', 'רוחב המסך'), fit('fitp', 'עמוד שלם'))]);
+}
+function propsSheet(){   // the same panel the desktop shows, borrowed while the sheet is open
+  const p = $('#props'); renderProps(); if (!p.childElementCount) return;
+  const s = sheet('עיצוב', p, { onClose: () => { $('#tpScroll').append(p); } }); s.props = true;
+}
+const addPagesMenu = at => sheetMenu([{ icon: 'insert', label: 'עמוד ריק', run: () => insertBlankPage(at - 1) }, { icon: 'merge', label: 'עמודים מקובץ PDF', run: () => insertPdfFiles(at) }, { icon: 'imgpdf', label: 'תמונות מהטלפון', run: () => insertImagePages(at) }], 'הוספת עמודים');
+
+/* ---------- moving between screens ---------- */
+function phMode(m){ closeSheet(); if (S.tool !== 'select') setTool('select'); selectAnnot(null); M.mode = m; phoneSoon(); }
+const phDone = () => { if ($('.an-text.editing')) commitEditing(); if (S.sel) selectAnnot(null); if (S.tool !== 'select') setTool('select'); M.mode = null; phoneSoon(); };
+/** a document came to the screen: the reading view, whatever was open before */
+function phoneShowDoc(){ M.home = false; M.mode = null; if (M.search) endSearch(); phoneSoon(); }
+async function openThen(fn){ const was = DOCS.length; await openFile(); if (DOCS.length > was && S.pdf) fn(); }
+
+function startSearch(){
+  if (!S.pdf) return toast('פתח קובץ PDF תחילה');
+  phDone(); if (!$('#organizer').hidden) closeOrganizer();
+  M.search = { q: '', out: h('div', { class: 'mresults' }), at: -1 }; renderPhone(); $('#searchInput')?.focus();
+}
+function endSearch(){ searchRun++; M.search = null; phoneSoon(); }
+const searchHits = () => [...M.search.out.querySelectorAll('.item')];
+function searchCount(){ const n = searchHits().length, c = $('#mCount'); if (!c) return; c.textContent = !M.search.q ? '' : n ? `${M.search.at + 1} / ${n}` : 'אין תוצאות'; c.disabled = !n; $$('#mTop .hit').forEach(b => { b.disabled = !n; }); }
+async function phSearch(q){
+  const s = M.search; s.q = q.trim(); s.at = -1; searchCount(); if ($('#mCount') && s.q) $('#mCount').textContent = 'מחפש…';
+  await runSearch(q, s.out); if (M.search !== s || s.q !== q.trim()) return;
+  const n = searchHits().length; if (n) stepHit(0, true); else searchCount();
+}
+function stepHit(d, first = false){
+  const hits = searchHits(); if (!hits.length) return;
+  if (first){ const k = hits.findIndex(x => +x.querySelector('.meta').textContent.match(/\d+/) > S.curPage); M.search.at = Math.max(0, k); }
+  else M.search.at = (M.search.at + d + hits.length) % hits.length;
+  hits[M.search.at].click(); searchCount();
+}
+function hitsSheet(){
+  const s = M.search, hits = searchHits(); $('#searchInput')?.blur();
+  const pick = e => { const k = hits.indexOf(e.target.closest('.item')); if (k >= 0){ s.at = k; searchCount(); closeSheet(); } };
+  s.out.addEventListener('click', pick); sheet('תוצאות החיפוש', s.out, { cls: 'tall', onClose: () => s.out.removeEventListener('click', pick) });
+}
+
+/** one step back, as the phone's own back button does; false: nothing to go back from */
+function phoneBack(){
+  const dlg = $('#modalRoot').lastElementChild;
+  if (dlg) dlg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  else if (M.sheet) closeSheet();
+  else if ($('.note-pop')) closeNotePopup();
+  else if (!$('#sidepanel').hidden) showSide(sideTab, false);
+  else if (!$('#organizer').hidden){ if (ORG.pick) pickPages(false); else closeOrganizer(); }
+  else if (!S.pdf || M.home) return false;
+  else if (S.sel){ commitEditing(); selectAnnot(null); }
+  else if (M.search) endSearch();
+  else if (S.tool !== 'select') setTool('select');
+  else if (M.mode) phDone();
+  else { M.home = true; phoneSoon(); }
+  return true;
+}
+const canGoBack = () => !!($('#modalRoot').lastElementChild || M.sheet || (S.pdf && !M.home));
+/** while there is something to go back from, one extra history entry keeps the back button inside the app */
+function syncBack(){
+  if (M.popping) return; const want = canGoBack(), have = !!history.state?.phone;
+  if (want && !have) history.pushState({ phone: 1 }, '');
+  else if (!want && have){ M.popping = true; history.back(); }
+}
+addEventListener('popstate', () => { if (M.popping){ M.popping = false; phoneSoon(); return; } if (isPhone() && window.__appReady && phoneBack()) phoneSoon(); });
+
+/* ---------- drawing the screens ---------- */
+let phFrame = 0;
+function phoneSoon(){ if (!phFrame) phFrame = requestAnimationFrame(() => { phFrame = 0; renderPhone(); }); }
+/** builds a bar again only when what it shows changed: a button must not disappear under the finger */
+function redraw(el, key, build){
+  key = JSON.stringify(key); if (el.dataset.key === key) return;
+  const row = el.querySelector('.mstrip'), at = row?.scrollLeft, kind = el.dataset.kind; el.dataset.key = key;
+  el.replaceChildren(...[build()].flat().filter(Boolean)); const now = el.querySelector('.mstrip'); el.dataset.kind = now?.dataset.kind || '';
+  if (now && at && kind === el.dataset.kind) now.scrollLeft = at;
+}
+function renderPhone(){
+  if (!window.__appReady) return;
+  const a = selAnnot(), home = !S.pdf || M.home, under = isPhone() && (home || !$('#organizer').hidden);
+  for (const id of ['mTop', 'main', 'mBar']) $('#' + id).inert = under;   // covered by a full screen: not reachable by the keyboard or a screen reader
+  if (!isPhone()){ closeSheet(); return; }
+  if (home) M.mode = null; else if (!M.mode && !['select', 'hand'].includes(S.tool)) M.mode = modeOfTool(S.tool);
+  if (M.optFor !== (a?.id || S.tool)){ M.optFor = a?.id || S.tool; M.opt = null; }
+  if (M.sheet?.props && !$('#props').childElementCount) closeSheet();
+  const view = home ? 'home' : a ? 'item' : M.search ? 'search' : M.mode ? 'mode' : 'read';
+  document.body.dataset.phone = view; $('#mHome').hidden = !home;
+  if (home) renderHome();
+  else {
+    redraw($('#mTop'), [view, M.mode, view === 'search' ? 0 : [S.fileName, S.dirty, !!S.undo.length, !!S.redo.length, S.vps.length, a?.type]], () => topBar(view, a));
+    redraw($('#mBar'), [view, M.mode, S.tool, a?.id, a?.type, M.opt], () => bottomBar(view, a));
+    const o = optsFor(view, a); $('#mOpts').hidden = !o;
+    if (o) redraw($('#mOpts'), [o, S.tool, a?.id, S.style.color, S.style.stroke, a?.color, a?.stroke, a?.fontSize], () => optsRow(o, a));
+    $('#mPage').hidden = view === 'item' || !!o; $('#mPage').textContent = `${S.curPage + 1} / ${S.vps.length}`;
+    if (view === 'search') searchCount();
+  }
+  syncBack();
+}
+function topBar(view, a){
+  const undoRedo = [icoBtn('undo', 'ביטול', undo, '', !S.undo.length), icoBtn('redo', 'ביצוע חוזר', redo, '', !S.redo.length)];
+  if (view === 'item') return [icoBtn('close', 'ביטול הבחירה', () => { commitEditing(); selectAnnot(null); }), h('h1', {}, TYPE_LABEL[a.type] || 'פריט'), undoRedo].flat();
+  if (view === 'mode') return [h('button', { class: 'mdone', onclick: phDone }, icon('check'), 'סיום'), h('h1', {}, PH_MODES[M.mode].name), undoRedo].flat();
+  if (view === 'search'){
+    let t; const inp = h('input', { id: 'searchInput', type: 'search', enterkeyhint: 'search', dir: 'auto', placeholder: 'חיפוש במסמך', 'aria-label': 'חיפוש במסמך', value: M.search.q,
+      oninput: () => { clearTimeout(t); t = setTimeout(() => M.search && phSearch(inp.value), 300); }, onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter'){ e.preventDefault(); stepHit(1); inp.blur(); } if (e.key === 'Escape') endSearch(); } });
+    return [icoBtn('back', 'סגירת החיפוש', endSearch), inp, h('button', { id: 'mCount', dir: 'ltr', 'aria-label': 'רשימת התוצאות', 'aria-live': 'polite', disabled: true, onclick: hitsSheet }), icoBtn('up', 'התוצאה הקודמת', () => stepHit(-1), 'hit', true), icoBtn('down', 'התוצאה הבאה', () => stepHit(1), 'hit', true)];
+  }
+  const out = S.dirty || !canShareFiles() ? h('button', { class: 'msave', id: 'mSave', onclick: C.save }, 'שמירה') : icoBtn('share', 'שיתוף', C.share);
+  return [icoBtn('back', 'למסך הבית', () => { M.home = true; phoneSoon(); }), h('button', { class: 'mtitle', 'aria-label': S.fileName + '. אפשרויות המסמך', onclick: docSheet }, h('b', { dir: 'auto' }, baseName(S.fileName)), h('small', {}, countOf(S.vps.length, 'עמוד אחד', 'עמודים') + (S.dirty ? ' · לא נשמר' : ''))),
+    icoBtn('search', 'חיפוש במסמך', startSearch), out, icoBtn('more', 'אפשרויות המסמך', docSheet, 'dots')];
+}
+const strip = (kind, ...kids) => h('div', { class: 'mstrip', 'data-kind': kind }, kids);
+function bottomBar(view, a){
+  if (view === 'item'){
+    const t = a.type, opt = k => () => { commitEditing(); M.opt = M.opt === k ? null : k; phoneSoon(); }, on = k => M.opt === k ? 'on' : '';
+    const edit = () => { if (t === 'note') return openNotePopup(a); if (t === 'text'){ const was = S.dirty; snapshot(); return startEditText(a.id, false, was); } editStamp(a); };
+    return strip('item-' + t, ['text', 'note', 'stamp'].includes(t) ? tileBtn('edittext', 'עריכה', edit) : null,
+      hasColor(t) ? tileBtn('palette', 'צבע', opt('color'), on('color')) : null, t === 'text' ? tileBtn('size', 'גודל', opt('size'), on('size')) : null, hasStroke(t) ? tileBtn('stroke', 'עובי', opt('stroke'), on('stroke')) : null,
+      !['whiteout', 'redact', 'note'].includes(t) ? tileBtn('settings', 'עיצוב', () => { commitEditing(); propsSheet(); }) : null, t === 'text' ? null : tileBtn('dup', 'שכפול', () => { commitEditing(); const x = selAnnot(); if (x) duplicateAnnot(x); }), tileBtn('trash', 'מחיקה', () => { commitEditing(); if (S.sel) deleteAnnot(S.sel); }, 'danger'));
+  }
+  if (view === 'mode') return strip('mode-' + M.mode, tileBtn('hand', 'גלילה', () => setTool('select'), S.tool === 'select' ? 'on' : ''),
+    PH_MODES[M.mode].items.map(([kind, id, label, ic, fn]) => tileBtn(ic || id, label, () => kind === 'cmd' ? fn() : setTool(S.tool === id ? 'select' : id), kind === 'tool' && S.tool === id ? 'on' : '')));
+  if (view === 'search') return null;
+  return h('div', { class: 'mtabs' }, PH_TABS.map(([id, label, ic]) => tileBtn(ic, label, () => id === 'pages' ? openOrganizer() : id === 'tools' ? toolsSheet() : phMode(id), 'tab-' + id)));
+}
+const hasStroke = t => ['rect', 'ellipse', 'line', 'arrow', 'ink'].includes(t), hasColor = t => !['image', 'whiteout', 'redact', 'select', 'hand', 'edittext'].includes(t);
+const optsFor = (view, a) => view === 'item' ? M.opt : view === 'mode' && hasColor(S.tool) ? M.opt || 'color' : null;
+function optsRow(o, a){
+  const st = a ? { ...S.style, ...a } : S.style, t = a ? a.type : S.tool;
+  if (o === 'size') return h('div', { class: 'mstep' }, icoMinus(() => setStyle({ fontSize: clamp(st.fontSize - 1, 4, 200) })), h('output', {}, st.fontSize), icoBtn('plus', 'טקסט גדול יותר', () => setStyle({ fontSize: clamp(st.fontSize + 1, 4, 200) }), 'soft'));
+  if (o === 'stroke') return h('div', { class: 'mstroke' }, h('i', { style: { height: clamp(st.stroke, 1, 16) + 'px', background: st.color } }),
+    h('input', { type: 'range', 'aria-label': 'עובי קו', min: 0.5, max: 16, step: 0.5, value: st.stroke, oninput: e => { e.target.previousSibling.style.height = clamp(+e.target.value, 1, 16) + 'px'; }, onchange: e => setStyle({ stroke: +e.target.value }) }),
+    a ? null : icoBtn('palette', 'צבע', () => { M.opt = null; phoneSoon(); }));
+  return h('div', { class: 'mcolors' }, h('div', { class: 'mstrip', 'data-kind': 'colors' }, PALETTE.map(c => h('button', { class: 'msw' + (st.color === c ? ' on' : ''), 'aria-label': COLOR_NAMES[c], 'aria-pressed': String(st.color === c), onclick: () => setStyle({ color: c }) }, h('i', { style: { background: c } }))),
+    h('label', { class: 'msw any', 'aria-label': 'צבע אחר' }, h('input', { type: 'color', value: st.color, onchange: e => setStyle({ color: e.target.value }) }))), !a && hasStroke(t) ? icoBtn('stroke', 'עובי הקו', () => { M.opt = 'stroke'; phoneSoon(); }) : null);
+}
+const icoMinus = run => h('button', { class: 'mi soft', 'aria-label': 'טקסט קטן יותר', onclick: run }, icon('minus'));
+ICONS.minus = 'M5 12h14';
+async function editStamp(a){ const v = await askLine('טקסט החותמת', 'טקסט', a.text); if (v?.trim()) updateAnnot(a, { text: v.trim() }); }
+
+/* home */
+const homeThumbs = new WeakMap();
+function docThumb(d, vp){
+  const box = h('span', { class: 'mthumb' }), pdf = d;
+  if (homeThumbs.has(pdf)) box.append(homeThumbs.get(pdf));
+  else renderToCanvas(0, 120 / Math.max(vp.width, vp.height) * 1.4, true, pdf).then(c => { homeThumbs.set(pdf, c); box.append(c); }, () => {});
+  return box;
+}
+function renderHome(){
+  const docs = DOCS.map((d, i) => i === curDoc ? S : d);
+  redraw($('#mHome'), [docs.map(d => [d.fileName, d.dirty, d.vps.length, bytesId(d.bytes)]), !!APP.installEvent], () => {
+    const big = (ic, label, run, cls) => h('button', { class: 'mcard ' + cls, onclick: run }, h('i', {}, icon(ic)), h('b', {}, label));
+    return [h('header', {}, h('img', { src: $('#brandMark').src, alt: '' }), h('b', {}, 'PDF סטודיו'), icoBtn('settings', 'הגדרות', settingsSheet)),
+      h('div', { class: 'mh-body' },
+        h('button', { class: 'mopen', onclick: () => openFile() }, h('i', {}, icon('open')), h('span', {}, h('b', {}, 'פתיחת קובץ PDF'), h('small', {}, 'קריאה, עריכה, חתימה ושיתוף'))),
+        h('div', { class: 'mcards' }, big('camera', 'סריקת מסמך', () => scanDialog(), 'scan'), big('imgpdf', 'PDF מתמונות', () => newFromImages(), 'imgs'), big('newdoc', 'מסמך ריק', () => newBlankDoc(), 'blank')),
+        docs.length ? [h('h2', {}, 'פתוחים עכשיו'), h('div', { class: 'mgroup' }, docs.map((d, i) => h('div', { class: 'mdoc' }, h('button', { class: 'mrow', onclick: async () => { if (docLocked()) return; await showDoc(i); phoneShowDoc(); } }, docThumb(d.pdf, d.vps[0]),
+          h('span', { class: 'ml' }, h('span', { dir: 'auto' }, baseName(d.fileName)), h('small', {}, countOf(d.vps.length, 'עמוד אחד', 'עמודים'), d.dirty ? h('em', {}, ' · לא נשמר') : null))), icoBtn('close', 'סגירת ' + d.fileName, async () => { await closeDoc(i); M.home = true; phoneSoon(); }))))] : null,
+        h('h2', {}, 'לבחור קובץ ולהתחיל'),
+        h('div', { class: 'mgroup' }, [['signature', 'חתימה על מסמך', () => { phMode('sign'); C.sign(); }], ['edittext', 'תיקון טקסט במסמך', () => { phMode('edit'); setTool('edittext'); }], ['shrink', 'הקטנת קובץ לשליחה', C.compress], ['ocr', 'זיהוי טקסט במסמך סרוק', C.ocr], ['lock', 'הגנה בסיסמה', C.protect]]
+          .map(([ic, label, fn]) => h('button', { class: 'mrow', onclick: () => openThen(fn) }, icon(ic), h('span', { class: 'ml' }, label), h('span', { class: 'mgo' }, icon('back'))))),
+        APP.installEvent && !APP.standalone ? h('button', { class: 'minstall', onclick: () => installApp() }, icon('export'), h('span', {}, h('b', {}, 'להתקין במסך הבית'), h('small', {}, 'נפתח כמו אפליקציה, גם בלי אינטרנט'))) : null,
+        h('footer', {}, h('p', {}, icon('lock'), 'הקבצים נשארים בטלפון ולא נשלחים לשום שרת.'), h('img', { src: $('#dolevLogo').src, alt: 'דולב פתרונות מחשוב' })))];
+  });
+}
+
+/* pages: tap opens a page, a long press starts choosing */
+function pickPages(on, first = null){ ORG.pick = on; ORG.sel = new Set(on && first != null ? [first] : []); markPicked(); }
+function markPicked(){
+  const o = $('#organizer'), n = ORG.sel.size, all = S.vps.length; o.classList.toggle('picking', !!ORG.pick);
+  for (const c of o.querySelectorAll('.mpg')){ const s = ORG.sel.has(+c.dataset.i); c.classList.toggle('sel', s); if (ORG.pick) c.setAttribute('aria-pressed', String(s)); else c.removeAttribute('aria-pressed'); }
+  const sorted = [...ORG.sel].sort((x, y) => x - y), withSel = fn => () => fn(sorted);
+  o.querySelector('.mpg-top').replaceChildren(...(ORG.pick ? [icoBtn('close', 'סיום הבחירה', () => pickPages(false)), h('h1', {}, n ? countOf(n, 'נבחר עמוד אחד', 'עמודים נבחרו') : 'בחירת עמודים'), h('button', { class: 'mtext', onclick: () => { ORG.sel = new Set(n === all ? [] : S.vps.map((_, i) => i)); markPicked(); } }, n === all ? 'ניקוי' : 'הכל')]
+    : [icoBtn('back', 'חזרה למסמך', closeOrganizer), h('h1', {}, countOf(all, 'עמוד אחד', 'עמודים')), icoBtn('undo', 'ביטול', undo, '', !S.undo.length), h('button', { class: 'mtext', onclick: () => pickPages(true) }, 'בחירה')]));
+  o.querySelector('.mpg-bar').replaceChildren(...(ORG.pick ? [h('div', { class: 'mtabs' }, tileBtn('earlier', 'הקדמה', withSel(s => shiftPages(s, -1)), '', !n || sorted[0] === 0), tileBtn('later', 'דחייה', withSel(s => shiftPages(s, 1)), '', !n || sorted[n - 1] === all - 1),
+    tileBtn('rotate', 'סיבוב', withSel(async s => { if (await rotatePages(s, 90)) keepPicked(s); }), '', !n), tileBtn('extract', 'חילוץ', withSel(s => extractPages(s)), '', !n),
+    tileBtn('trash', 'מחיקה', withSel(async s => { if (s.length >= all) return toast('אי אפשר למחוק את כל העמודים', 'err'); if (await sure(countOf(s.length, 'למחוק את העמוד?', 'עמודים יימחקו'), 'אפשר לבטל את המחיקה אחר כך.', 'מחיקה', 'primary danger')) await deletePages(s); pickPages(false); }), 'danger', !n))]
+    : [h('button', { class: 'madd', onclick: () => addPagesMenu(S.vps.length) }, icon('plus'), 'הוספת עמודים')]));
+}
+function keepPicked(s){ ORG.pick = true; ORG.sel = new Set(s); markPicked(); }
+/** the chosen pages move one place, together */
+async function shiftPages(s, d){
+  const set = new Set(s), rest = S.vps.map((_, i) => i).filter(i => !set.has(i)), at = d < 0 ? s[0] - 1 : rest.filter(i => i < s[s.length - 1]).length + 1;
+  const order = [...rest.slice(0, at), ...s, ...rest.slice(at)]; if (await reorderPages(order)) { keepPicked(s.map((_, k) => at + k)); $(`#organizer .mpg[data-i="${at}"]`)?.scrollIntoView({ block: 'nearest' }); }
+}
+function renderPhonePages(o, scroll){
+  const grid = h('div', { class: 'mpg-grid' }); o.replaceChildren(h('div', { class: 'mpg-top' }), grid, h('div', { class: 'mpg-bar' }));
+  const io = orgIO = new IntersectionObserver(async list => { for (const e of list) if (e.isIntersecting){ io.unobserve(e.target); const i = +e.target.dataset.i;
+    try { const c = await renderToCanvas(i, 260 / S.vps[i].width * 1.3, true); e.target.querySelector('.pic').replaceChildren(c); } catch {} } }, { root: grid, rootMargin: '400px' });
+  S.vps.forEach((vp, i) => {
+    let t = 0, long = false, at = null; const toggle = () => { ORG.sel.has(i) ? ORG.sel.delete(i) : ORG.sel.add(i); markPicked(); }, stop = () => clearTimeout(t);
+    const card = h('button', { class: 'mpg' + (i === S.curPage ? ' cur' : ''), 'data-i': i, 'aria-label': 'עמוד ' + (i + 1), oncontextmenu: e => e.preventDefault(),
+      onpointerdown: e => { long = false; at = [e.clientX, e.clientY]; stop(); t = setTimeout(() => { long = true; try { navigator.vibrate?.(12); } catch {} if (ORG.pick) toggle(); else pickPages(true, i); }, 450); },
+      onpointermove: e => { if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 8) stop(); }, onpointerup: stop, onpointercancel: stop,
+      onclick: () => { if (long){ long = false; return; } if (ORG.pick) return toggle(); closeOrganizer(); goToPage(i, false); } },
+      h('span', { class: 'pic', style: { aspectRatio: vp.width + '/' + vp.height } }), h('span', { class: 'n' }, i + 1), h('span', { class: 'tick' }, icon('check')));
+    grid.append(card); io.observe(card);
+  });
+  markPicked(); if (scroll) grid.scrollTop = scroll; else grid.querySelector('.cur')?.scrollIntoView({ block: 'center' });
+}
+
+/* two quick taps on a page: closer to that place, and back to the full width */
+function initDoubleTap(){
+  let last = null;
+  viewerEl().addEventListener('pointerup', e => {
+    if (e.pointerType !== 'touch' || !e.isPrimary || !isPhone() || !S.pdf || !['select', 'hand'].includes(S.tool) || !e.target.closest('.page') || e.target.closest('.an,.an-svg,.handle,.ff,.formLayer *')) { last = null; return; }
+    const now = { t: e.timeStamp, x: e.clientX, y: e.clientY }, prev = last; last = now;
+    if (!prev || now.t - prev.t > 320 || Math.hypot(now.x - prev.x, now.y - prev.y) > 30) return;
+    last = null; const fit = (viewerEl().clientWidth - 20) / S.vps[S.curPage].width, near = S.zoom > fit * 1.15, r = $('#pages').getBoundingClientRect();
+    finishScaleZoom({ z: S.zoom, k: (near ? fit : fit * 2.2) / S.zoom, ox: now.x - r.left, oy: now.y - r.top, m: { x: now.x, y: now.y } }); if (near) S.fitMode = 'fitw';
+  });
+}
+function initPhone(){
+  $('#main').before(h('header', { id: 'mTop' })); $('#main').after(h('nav', { id: 'mBar', 'aria-label': 'כלים' }), h('div', { id: 'mHome', hidden: true }));
+  $('#stage').append(h('button', { id: 'mPage', 'aria-label': 'מעבר לעמוד', onclick: pageSheet }), h('div', { id: 'mOpts', hidden: true }));
+  if (isPhone()) $('meta[name=theme-color]')?.setAttribute('content', '#15181d');
+  if (history.state?.phone) history.replaceState(null, '');
+  new MutationObserver(phoneSoon).observe($('#modalRoot'), { childList: true });
+  matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)').addEventListener('change', () => { if (!$('#organizer').hidden) renderOrganizer(); phoneSoon(); });
+  initDoubleTap();
 }
 
 </script>
